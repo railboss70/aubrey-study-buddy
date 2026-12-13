@@ -1,0 +1,465 @@
+/* Aubrey's Study Buddy — app logic */
+(function(){
+"use strict";
+
+const NAME = "Aubrey";
+const PIN = "8008";
+const PASS = 90;              // % needed to unlock the next level
+const PER_TEST = 15;
+const SUBJECTS = ["science","social","ela","reading"];
+const LEVELS = [
+  {name:"Warm-up", icon:"🐾", desc:"Get your paws wet"},
+  {name:"Easy", icon:"🐱", desc:"Kitten level"},
+  {name:"Medium", icon:"🐶", desc:"Puppy power"},
+  {name:"Boss Level", icon:"👑", desc:"Top dog challenge"}
+];
+const KEY = "aubreyStudyBuddy_v1";
+
+/* ---------- storage ---------- */
+function blank(){ return {points:0, history:[], best:{}, badges:{}, bestStreak:0, days:[]}; }
+let S;
+try { S = Object.assign(blank(), JSON.parse(localStorage.getItem(KEY) || "{}")); } catch(e){ S = blank(); }
+function save(){ try { localStorage.setItem(KEY, JSON.stringify(S)); } catch(e){} }
+function best(s,l){ return (S.best[s] && S.best[s][l] != null) ? S.best[s][l] : null; }
+function unlocked(s,l){ return l === 0 || (best(s,l-1) || 0) >= PASS; }
+
+/* ---------- helpers ---------- */
+const $app = document.getElementById("app");
+const esc = t => String(t).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const shuffle = a => { a = a.slice(); for (let i=a.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [a[i],a[j]]=[a[j],a[i]]; } return a; };
+const today = () => { const d=new Date(); return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"); };
+const fmtDate = iso => new Date(iso).toLocaleDateString(undefined,{month:"short",day:"numeric"});
+const fmtTime = iso => new Date(iso).toLocaleTimeString(undefined,{hour:"numeric",minute:"2-digit"});
+const fmtDur = s => s < 60 ? s+"s" : Math.floor(s/60)+"m "+String(s%60).padStart(2,"0")+"s";
+function norm(t){
+  return String(t).toLowerCase().replace(/[’']/g,"'").replace(/[^a-z0-9.\s'-]/g," ").replace(/-/g," ")
+    .replace(/\s+/g," ").trim().replace(/^(the|a|an) /,"").replace(/\.$/,"");
+}
+function lev(a,b){
+  const m=a.length,n=b.length; if(!m) return n; if(!n) return m;
+  let p=Array.from({length:n+1},(_,i)=>i);
+  for(let i=1;i<=m;i++){ const c=[i]; for(let j=1;j<=n;j++){ c[j]=Math.min(p[j]+1,c[j-1]+1,p[j-1]+(a[i-1]===b[j-1]?0:1)); } p=c; }
+  return p[n];
+}
+function checkFill(input, answers){
+  const v = norm(input); if(!v) return {ok:false};
+  for (const a of answers){ if (norm(a) === v) return {ok:true, exact:true}; }
+  if (/^[\d.]+$/.test(v)) return {ok:false};          // numbers must be exact
+  for (const a of answers){
+    const n = norm(a); const tol = n.length >= 9 ? 2 : n.length >= 5 ? 1 : 0;
+    if (tol && lev(v,n) <= tol) return {ok:true, exact:false};
+  }
+  return {ok:false};
+}
+function toast(msg){ const t=document.createElement("div"); t.className="toast"; t.textContent=msg; document.body.appendChild(t); setTimeout(()=>t.remove(),2400); }
+function modal(title, text, buttons){
+  const m=document.createElement("div"); m.className="modal";
+  m.innerHTML=`<div class="box"><h3>${esc(title)}</h3><p>${esc(text)}</p><div class="row-btns"></div></div>`;
+  const row=m.querySelector(".row-btns");
+  buttons.forEach(b=>{ const el=document.createElement("button"); el.className="btn "+(b.cls||""); el.textContent=b.label; el.onclick=()=>{ m.remove(); b.fn&&b.fn(); }; row.appendChild(el); });
+  if (buttons.length===1) row.style.gridTemplateColumns="1fr";
+  document.body.appendChild(m);
+}
+function confetti(n){
+  const em=["🐾","⭐","💙","🐱","🐶","✨","🏆"];
+  for(let i=0;i<(n||36);i++){ const c=document.createElement("div"); c.className="confetti"; c.textContent=em[i%em.length];
+    c.style.left=Math.random()*100+"vw"; c.style.animationDuration=(1.8+Math.random()*1.8)+"s"; c.style.animationDelay=(Math.random()*.6)+"s";
+    document.body.appendChild(c); setTimeout(()=>c.remove(),4500); }
+}
+function floatPts(n){ const p=document.createElement("div"); p.className="plus"; p.textContent="+"+n; document.body.appendChild(p); setTimeout(()=>p.remove(),1000); }
+
+/* ---------- original mascot art ---------- */
+function kitten(mood){
+  const mouth = mood==="sad" ? '<path d="M44 66 q6 -5 12 0" stroke="#5a3d2b" stroke-width="2.5" fill="none" stroke-linecap="round"/>'
+                             : '<path d="M44 62 q3 5 6 0 q3 5 6 0" stroke="#5a3d2b" stroke-width="2.5" fill="none" stroke-linecap="round"/>';
+  const eyes = mood==="happy" ? '<path d="M33 48 q5 -6 10 0 M57 48 q5 -6 10 0" stroke="#2a2a3a" stroke-width="3" fill="none" stroke-linecap="round"/>'
+                              : '<circle cx="38" cy="48" r="5" fill="#2a2a3a"/><circle cx="62" cy="48" r="5" fill="#2a2a3a"/><circle cx="39.5" cy="46.5" r="1.6" fill="#fff"/><circle cx="63.5" cy="46.5" r="1.6" fill="#fff"/>';
+  return `<svg viewBox="0 0 100 100" aria-hidden="true"><path d="M20 40 L24 10 L44 28 Z" fill="#f4b46a"/><path d="M80 40 L76 10 L56 28 Z" fill="#f4b46a"/><path d="M26 34 L27 18 L38 28 Z" fill="#ffd9e2"/><path d="M74 34 L73 18 L62 28 Z" fill="#ffd9e2"/><ellipse cx="50" cy="55" rx="34" ry="30" fill="#f4b46a"/><path d="M40 30 l3 10 M50 28 v11 M60 30 l-3 10" stroke="#d98a3a" stroke-width="3" stroke-linecap="round"/>${eyes}<path d="M47 56 h6 l-3 3.5 z" fill="#ff8fa8"/>${mouth}<path d="M18 56 h16 M18 62 l16 -3 M82 56 h-16 M82 62 l-16 -3" stroke="#8a6a50" stroke-width="1.5" stroke-linecap="round"/><circle cx="30" cy="62" r="4" fill="#ffb3c4" opacity=".6"/><circle cx="70" cy="62" r="4" fill="#ffb3c4" opacity=".6"/></svg>`;
+}
+function puppy(mood){
+  const mouth = mood==="sad" ? '<path d="M44 72 q6 -5 12 0" stroke="#3b2a20" stroke-width="2.5" fill="none" stroke-linecap="round"/>'
+                             : '<path d="M43 66 q7 8 14 0" stroke="#3b2a20" stroke-width="2.5" fill="none" stroke-linecap="round"/><path d="M47 69 q3 9 6 0" fill="#ff7f96"/>';
+  const eyes = mood==="happy" ? '<path d="M32 50 q5 -6 10 0 M58 50 q5 -6 10 0" stroke="#2a2a3a" stroke-width="3" fill="none" stroke-linecap="round"/>'
+                              : '<circle cx="37" cy="50" r="5" fill="#2a2a3a"/><circle cx="63" cy="50" r="5" fill="#2a2a3a"/><circle cx="38.5" cy="48.5" r="1.6" fill="#fff"/><circle cx="64.5" cy="48.5" r="1.6" fill="#fff"/>';
+  return `<svg viewBox="0 0 100 100" aria-hidden="true"><ellipse cx="50" cy="54" rx="31" ry="30" fill="#f6e7d2"/><ellipse cx="62" cy="44" rx="11" ry="10" fill="#c9965f" opacity=".8"/><path d="M22 30 q-14 6 -8 34 q4 8 12 0 q4 -18 6 -28 z" fill="#8b5a33"/><path d="M78 30 q14 6 8 34 q-4 8 -12 0 q-4 -18 -6 -28 z" fill="#8b5a33"/>${eyes}<ellipse cx="50" cy="61" rx="6" ry="4.5" fill="#2a2a3a"/>${mouth}<circle cx="29" cy="62" r="4" fill="#ffb3c4" opacity=".6"/><circle cx="71" cy="62" r="4" fill="#ffb3c4" opacity=".6"/></svg>`;
+}
+
+/* ---------- badges ---------- */
+const BADGES = [
+  {id:"first", e:"🐾", n:"First Paw-step", d:"Finish your first test"},
+  {id:"perfect", e:"😻", n:"Purr-fect Score", d:"Get 100% on any test"},
+  {id:"streak5", e:"🔥", n:"Hot Streak", d:"5 right in a row"},
+  {id:"streak10", e:"🚀", n:"Unstoppable Pup", d:"10 right in a row"},
+  {id:"retry", e:"💪", n:"Never Give Up", d:"Fix every miss in a retry round"},
+  {id:"tests10", e:"📚", n:"Study Buddy", d:"Finish 10 tests"},
+  {id:"days3", e:"📅", n:"3-Day Streak", d:"Study 3 days in a row"},
+  {id:"pts1000", e:"💰", n:"1,000 Club", d:"Earn 1,000 points"},
+  {id:"boss_science", e:"⭐", n:"Top Dog: Science", d:"Beat the Science boss"},
+  {id:"boss_social", e:"🏛️", n:"Top Dog: Social Studies", d:"Beat the Social Studies boss"},
+  {id:"boss_ela", e:"✏️", n:"Top Dog: ELA", d:"Beat the ELA boss"},
+  {id:"boss_reading", e:"📖", n:"Top Dog: Reading", d:"Beat the Reading boss"},
+  {id:"champ", e:"🏆", n:"Cougar Champion", d:"Beat all 4 boss levels"}
+];
+function award(id, list){ if(!S.badges[id]){ S.badges[id]=new Date().toISOString(); list.push(id); } }
+function dayStreak(){
+  const set=new Set(S.days); let n=0; const d=new Date();
+  if(!set.has(today())) d.setDate(d.getDate()-1);
+  while(true){ const k=d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"); if(set.has(k)){n++; d.setDate(d.getDate()-1);} else break; }
+  return n;
+}
+
+/* ---------- routing (hash based so the phone's back gesture works too) ---------- */
+let quiz = null;    // active quiz state
+function go(hash){ location.hash = hash; }
+function back(){
+  if (quiz && quiz.active && !quiz.done){
+    modal("Leave this test?", "Your progress on this test won't be saved.", [
+      {label:"Keep going", cls:"primary"},
+      {label:"Leave", fn:()=>{ quiz.active=false; history.length>1 ? history.back() : go("#/"); }}
+    ]);
+    return;
+  }
+  if (history.length > 1) history.back(); else go("#/");
+}
+window.addEventListener("hashchange", route);
+function route(){
+  const parts = (location.hash || "#/").slice(2).split("/");
+  if (quiz && quiz.active && !quiz.done && parts[0] !== "quiz"){ quiz.active=false; }
+  window.scrollTo(0,0);
+  document.querySelectorAll('.confetti,.modal,.plus').forEach(e=>e.remove());
+  switch(parts[0]){
+    case "subject": return subjectScreen(parts[1]);
+    case "quiz":    return quizScreen(parts[1], +parts[2], parts[3]==="retry");
+    case "badges":  return badgesScreen();
+    case "parent":  return pinScreen();
+    case "report":  return parentUnlocked ? parentScreen() : go("#/parent");
+    default:        return homeScreen();
+  }
+}
+function bar(title, showBack){
+  return `<div class="bar">${showBack?'<button class="back" data-back>‹ Back</button>':''}<h1>${esc(title)}</h1><span class="pts">⭐ ${S.points}</span></div>`;
+}
+function wireBack(){ $app.querySelectorAll("[data-back]").forEach(b=>b.onclick=back); }
+
+/* ---------- HOME ---------- */
+function homeScreen(){
+  const tests=S.history.length, streak=dayStreak();
+  const hr=new Date().getHours(); const greet = hr<12?"Good morning":hr<17?"Good afternoon":"Good evening";
+  $app.innerHTML = `
+    <div class="hero">
+      <div class="school"><img src="img/ccs-cougar.png" alt="Cullman City Cougars logo"><span>Cullman City<br>Middle School</span></div>
+      <h2>Hi, ${NAME}! 👋</h2>
+      <p>${greet}! Ready to study?</p>
+      <div class="pets">${kitten()}${puppy()}</div>
+    </div>
+    <div class="stats">
+      <div class="stat"><b>${S.points}</b><small>points</small></div>
+      <div class="stat"><b>${tests}</b><small>tests done</small></div>
+      <div class="stat"><b>${streak}🔥</b><small>day streak</small></div>
+    </div>
+    <div class="section-title">Pick a subject</div>
+    <div class="subjects">${SUBJECTS.map(s=>{ const b=BANK[s];
+      const paws=LEVELS.map((_,l)=>`<i class="${(best(s,l)||0)>=PASS?'on':''}">${(best(s,l)||0)>=PASS?'✓':l+1}</i>`).join("");
+      return `<button class="subj" data-s="${s}"><span class="ic">${b.icon}</span><b>${esc(b.name)}</b><small>${esc(b.title)}</small><div class="paws">${paws}</div></button>`; }).join("")}
+    </div>
+    <div class="row-btns">
+      <button class="btn" id="bBadges">🏅 My Badges</button>
+      <button class="btn" id="bShare">📤 Send to Dad</button>
+    </div>
+    <button class="btn ghost block" id="bParent">🔒 Parent Screen</button>
+    <div class="foot">Pass each level with ${PASS}% to unlock the next one. Go Cougars! 🐾</div>`;
+  $app.querySelectorAll(".subj").forEach(b=>b.onclick=()=>go("#/subject/"+b.dataset.s));
+  document.getElementById("bBadges").onclick=()=>go("#/badges");
+  document.getElementById("bParent").onclick=()=>go("#/parent");
+  document.getElementById("bShare").onclick=shareReport;
+}
+
+/* ---------- SUBJECT (levels) ---------- */
+function subjectScreen(s){
+  const b=BANK[s]; if(!b) return go("#/");
+  $app.innerHTML = bar(b.icon+" "+b.name, true) + `
+    <p style="font-weight:800;color:var(--muted);margin:4px 4px 0">${esc(b.title)}</p>
+    ${LEVELS.map((L,l)=>{ const u=unlocked(s,l), bs=best(s,l), passed=(bs||0)>=PASS;
+      return `<button class="level ${u?'':'locked'} ${passed?'passed':''}" data-l="${l}" ${u?'':'aria-disabled="true"'}>
+        <span class="badge">${u?L.icon:'🔒'}</span>
+        <span class="info"><b>Test ${l+1}: ${L.name}</b><small>${u?L.desc+" · "+PER_TEST+" questions":"Pass Test "+l+" with "+PASS+"% to unlock"}</small></span>
+        <span class="best">${bs==null?(u?'New!':''):(passed?'🏆 ':'')+bs+'%'}</span></button>`; }).join("")}
+    <div class="tip">💡 Missed a question? The right answer and a fun fact pop up right away. At the end you get a retry round!</div>`;
+  wireBack();
+  $app.querySelectorAll(".level").forEach(el=>el.onclick=()=>{
+    const l=+el.dataset.l;
+    if(!unlocked(s,l)){ el.classList.add("shake"); setTimeout(()=>el.classList.remove("shake"),300); toast("🔒 Score "+PASS+"% on Test "+l+" first!"); return; }
+    go("#/quiz/"+s+"/"+l);
+  });
+}
+
+/* ---------- QUIZ ---------- */
+function startQuiz(s,l){
+  const pool = BANK[s].levels[l];
+  const qs = shuffle(pool).slice(0, Math.min(PER_TEST, pool.length)).map(q=>prep(q));
+  return {s, l, qs, i:0, score:0, streak:0, maxStreak:0, pts:0, missed:[], start:Date.now(), active:true, done:false, retry:false};
+}
+function prep(q){
+  q = Object.assign({}, q);
+  if (q.t==="mc"){ q.correct=q.c[0]; q.opts=shuffle(q.c); }
+  if (q.t==="match"){ q.defs=shuffle(q.p.map(p=>p[1])); }
+  return q;
+}
+function quizScreen(s,l,isRetry){
+  if(!BANK[s] || !BANK[s].levels[l]) return go("#/");
+  if (isRetry){
+    if(!quiz || !quiz.missed.length) return go("#/subject/"+s);
+    if(!quiz.retry){ quiz = {s,l,qs:quiz.missed.map(m=>prep(m.q)), i:0, score:0, streak:0, maxStreak:0, pts:0, missed:[], start:Date.now(), active:true, done:false, retry:true, parent:quiz}; }
+  } else if (quiz && quiz.done && quiz.s===s && (quiz.l===l || quiz.retry)){
+    quiz=null; history.replaceState(null,"","#/subject/"+s); return subjectScreen(s);
+  } else if (!quiz || quiz.s!==s || quiz.l!==l || quiz.done || quiz.retry || !quiz.active){
+    if(!unlocked(s,l)) return go("#/subject/"+s);
+    quiz = startQuiz(s,l);
+  }
+  renderQ();
+}
+function renderQ(){
+  const Q=quiz, q=Q.qs[Q.i], n=Q.qs.length;
+  const title = Q.retry ? "🔁 Retry Round" : BANK[Q.s].icon+" "+LEVELS[Q.l].name;
+  const label = {mc:"Multiple choice", tf:"True or false", fill:"Type the answer", match:"Matching"}[q.t];
+  let body="";
+  if(q.t==="mc") body = q.opts.map((o,k)=>`<button class="choice" data-k="${k}">${esc(o)}</button>`).join("");
+  if(q.t==="tf") body = `<div class="tf"><button class="choice" data-v="true">👍 True</button><button class="choice" data-v="false">👎 False</button></div>`;
+  if(q.t==="fill") body = `<input class="fill" id="fillIn" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Type your answer…" enterkeyhint="done"><button class="btn primary block" id="submit">Check answer</button>`;
+  if(q.t==="match") body = q.p.map((p,k)=>`<div class="mrow" data-k="${k}"><b>${esc(p[0])}</b><select data-k="${k}"><option value="">Choose…</option>${q.defs.map(d=>`<option>${esc(d)}</option>`).join("")}</select></div>`).join("") + `<button class="btn primary block" id="submit" disabled>Check answers</button>`;
+  $app.innerHTML = bar(title, true) + `
+    <div class="qmeta"><span>Question ${Q.i+1} of ${n}</span><span class="streak">${Q.streak>=2?"🔥 "+Q.streak+" in a row":""}</span></div>
+    <div class="progress"><div style="width:${(Q.i/n)*100}%"></div></div>
+    <div class="qcard"><span class="qtype">${label}</span><div class="qtext">${esc(q.q)}</div><div id="ans">${body}</div><div id="fb"></div></div>`;
+  wireBack();
+  const A=document.getElementById("ans");
+  if(q.t==="mc") A.querySelectorAll(".choice").forEach(b=>b.onclick=()=>{
+    const pick=q.opts[+b.dataset.k], ok=pick===q.correct;
+    A.querySelectorAll(".choice").forEach(x=>{ x.disabled=true; if(q.opts[+x.dataset.k]===q.correct) x.classList.add("right"); });
+    if(!ok) b.classList.add("wrong");
+    answer(ok, q.correct);
+  });
+  if(q.t==="tf") A.querySelectorAll(".choice").forEach(b=>b.onclick=()=>{
+    const ok=(b.dataset.v==="true")===q.a;
+    A.querySelectorAll(".choice").forEach(x=>{ x.disabled=true; if((x.dataset.v==="true")===q.a) x.classList.add("right"); });
+    if(!ok) b.classList.add("wrong");
+    answer(ok, q.a?"True":"False");
+  });
+  if(q.t==="fill"){
+    const inp=document.getElementById("fillIn"), sub=document.getElementById("submit");
+    const go2=()=>{ if(!inp.value.trim()){ inp.classList.add("shake"); setTimeout(()=>inp.classList.remove("shake"),300); return; }
+      const r=checkFill(inp.value,q.a); inp.disabled=true; sub.remove();
+      inp.style.borderColor = r.ok?"var(--good)":"var(--bad)"; inp.style.background = r.ok?"var(--good-l)":"var(--bad-l)";
+      answer(r.ok, q.a[0], r.ok && !r.exact ? "Close enough! Check your spelling: "+q.a[0] : null); };
+    sub.onclick=go2; inp.onkeydown=e=>{ if(e.key==="Enter") go2(); };
+    setTimeout(()=>inp.focus(),50);
+  }
+  if(q.t==="match"){
+    const sels=[...A.querySelectorAll("select")], sub=document.getElementById("submit");
+    sels.forEach(s=>s.onchange=()=>{ sub.disabled = sels.some(x=>!x.value); });
+    sub.onclick=()=>{
+      let allOk=true;
+      sels.forEach(sel=>{ const k=+sel.dataset.k, row=sel.parentElement, ok=sel.value===q.p[k][1]; sel.disabled=true;
+        row.classList.add(ok?"right":"wrong"); if(!ok){ allOk=false; row.insertAdjacentHTML("beforeend",`<div class="fix">✓ ${esc(q.p[k][1])}</div>`);} });
+      sub.remove();
+      answer(allOk, allOk?null:"See the green answers above");
+    };
+  }
+}
+function answer(ok, correctText, note){
+  const Q=quiz, q=Q.qs[Q.i];
+  let gained=0;
+  if(ok){ Q.score++; Q.streak++; Q.maxStreak=Math.max(Q.maxStreak,Q.streak);
+    gained = Q.retry ? 5 : 10 + (Q.streak>=3 ? 5 : 0); Q.pts+=gained; S.points+=gained; save(); floatPts(gained);
+  } else { Q.streak=0; Q.missed.push({q:BANK[Q.s].levels[Q.l].find(x=>x.q===q.q) || q}); if(navigator.vibrate) try{navigator.vibrate(80);}catch(e){} }
+  const goodLines=["Purr-fect! 😺","Pawsome! 🐶","You nailed it! ⭐","Fur-tastic! 🐾","Way to go, "+NAME+"! 💙","Correct! You're on fire! 🔥"];
+  const badLines=["Not quite — but now you know! 💙","Oops! Let's learn this one. 🐾","So close! Here's the answer. ⭐"];
+  const head = ok ? goodLines[Math.floor(Math.random()*goodLines.length)] : badLines[Math.floor(Math.random()*badLines.length)];
+  const pet = (Q.i%2 ? kitten : puppy)(ok?"happy":"sad");
+  const last = Q.i===Q.qs.length-1;
+  document.getElementById("fb").innerHTML = `
+    <div class="fb ${ok?'good':'bad'}">
+      <div class="head">${pet}<span>${esc(head)}${ok&&Q.streak>=3&&!Q.retry?'<br><small style="font-size:14px;color:#e2671b">🔥 Streak bonus +5!</small>':''}</span></div>
+      ${note?`<div class="ans">${esc(note)}</div>`:""}
+      ${!ok && correctText ? `<div class="ans">Correct answer:<br><span>✓ ${esc(correctText)}</span></div>`:""}
+      <div class="dyk"><b>${ok?"⭐ Fun fact:":"💡 Did you know?"}</b> ${esc(q.i)}</div>
+      <button class="btn primary block" id="next">${last?"See my results 🎉":"Next question ›"}</button>
+    </div>`;
+  const nx=document.getElementById("next"); nx.focus({preventScroll:true});
+  document.getElementById("fb").scrollIntoView({behavior:"smooth",block:"nearest"});
+  nx.onclick=()=>{ if(last) finish(); else { Q.i++; renderQ(); window.scrollTo(0,0); } };
+}
+function finish(){
+  const Q=quiz; Q.done=true; Q.active=false;
+  const secs=Math.round((Date.now()-Q.start)/1000), n=Q.qs.length, pct=Math.round(Q.score/n*100);
+  const newB=[];
+  if(!S.days.includes(today())) S.days.push(today());
+  if(Q.maxStreak>=5) award("streak5",newB);
+  if(Q.maxStreak>=10) award("streak10",newB);
+  S.bestStreak=Math.max(S.bestStreak||0,Q.maxStreak);
+  if(Q.retry){
+    const last=S.history[S.history.length-1];
+    if(last && last.s===Q.s && last.l===Q.l){ last.retryFixed=Q.score; last.retryTotal=n; }
+    if(Q.score===n) award("retry",newB);
+  } else {
+    S.best[Q.s]=S.best[Q.s]||{};
+    const prev=S.best[Q.s][Q.l];
+    if(prev==null || pct>prev) S.best[Q.s][Q.l]=pct;
+    S.history.push({s:Q.s,l:Q.l,score:Q.score,total:n,pct,date:new Date().toISOString(),secs,pts:Q.pts,
+      missed:Q.missed.map(m=>({q:m.q.q,k:m.q.k}))});
+    award("first",newB);
+    if(pct===100) award("perfect",newB);
+    if(S.history.length>=10) award("tests10",newB);
+    if(Q.l===3 && pct>=PASS) award("boss_"+Q.s,newB);
+    if(SUBJECTS.every(s=>(best(s,3)||0)>=PASS)) award("champ",newB);
+  }
+  if(dayStreak()>=3) award("days3",newB);
+  if(S.points>=1000) award("pts1000",newB);
+  save();
+  resultsScreen(secs,pct,newB);
+}
+function resultsScreen(secs,pct,newB){
+  const Q=quiz, n=Q.qs.length, pass=pct>=PASS;
+  const unlockedNext = !Q.retry && pass && Q.l<3;
+  let title, msg;
+  if(Q.retry){ title = Q.score===n ? "You fixed them all! 💪" : "Nice practice!"; msg = `You got ${Q.score} of ${n} missed questions right this time.`; }
+  else if(pct===100){ title="PURR-FECT SCORE! 😻"; msg="Every single one right. Amazing!"; }
+  else if(pass){ title = Q.l===3 ? "BOSS DEFEATED! 👑" : "You passed! 🎉"; msg = unlockedNext ? `Test ${Q.l+2}: ${LEVELS[Q.l+1].name} is unlocked!` : "You beat every level in this subject!"; }
+  else if(pct>=70){ title="So close! 🐾"; msg=`You need ${PASS}% to unlock the next level. You've got this!`; }
+  else { title="Keep practicing! 💙"; msg="Every try makes your brain stronger. Review the misses and go again!"; }
+  const missedList = Q.missed.length ? `<div class="missed"><b>📝 Questions to review (${Q.missed.length})</b><ul>${Q.missed.map(m=>{ const q=m.q;
+      const ans = q.t==="mc"?q.c[0]:q.t==="tf"?(q.a?"True":"False"):q.t==="fill"?q.a[0]:q.p.map(p=>p[0]+" → "+p[1]).join("; ");
+      return `<li>${esc(q.q)}<br><b>✓ ${esc(ans)}</b></li>`; }).join("")}</ul></div>` : "";
+  $app.innerHTML = bar(Q.retry?"Retry Results":"Results", true) + `
+    <div class="result ${pass||Q.retry?'pass':''}">
+      ${(pass||(Q.retry&&Q.score===n)) ? kitten("happy")+puppy("happy") : puppy()}
+      <div class="big">${Q.retry? Q.score+"/"+n : pct+"%"}</div>
+      <h2>${esc(title)}</h2>
+      <p>${esc(msg)}</p>
+      <p>${Q.retry?"":`${Q.score} of ${n} correct · `}⏱ ${fmtDur(secs)} · ⭐ +${Q.pts} points</p>
+      ${newB.length?`<div class="newbadges">${newB.map(id=>{const b=BADGES.find(x=>x.id===id);return `<span class="chip">${b.e} ${esc(b.n)}</span>`;}).join("")}</div><p style="margin-top:8px">New badge${newB.length>1?"s":""} earned!</p>`:""}
+    </div>
+    ${Q.missed.length && !Q.retry ? `<button class="btn gold block" id="bRetry">🔁 Retry the ${Q.missed.length} I missed</button>`:""}
+    ${unlockedNext?`<button class="btn primary block" id="bNext">Start Test ${Q.l+2}: ${LEVELS[Q.l+1].name} ›</button>`:""}
+    ${!pass && !Q.retry?`<button class="btn primary block" id="bAgain">Try Test ${Q.l+1} again</button>`:""}
+    <button class="btn block" id="bDone">Back to ${esc(BANK[Q.s].name)}</button>
+    ${missedList}`;
+  wireBack();
+  if(pass || newB.length || (Q.retry && Q.score===n)) confetti();
+  const r=document.getElementById("bRetry"); if(r) r.onclick=()=>go("#/quiz/"+Q.s+"/"+Q.l+"/retry");
+  const nx=document.getElementById("bNext"); if(nx) nx.onclick=()=>{ quiz=null; go("#/quiz/"+Q.s+"/"+(Q.l+1)); };
+  const ag=document.getElementById("bAgain"); if(ag) ag.onclick=()=>{ quiz=null; if(location.hash==="#/quiz/"+Q.s+"/"+Q.l) route(); else go("#/quiz/"+Q.s+"/"+Q.l); };
+  document.getElementById("bDone").onclick=()=>{ quiz=null; go("#/subject/"+Q.s); };
+}
+
+/* ---------- BADGES ---------- */
+function badgesScreen(){
+  const got=Object.keys(S.badges).length;
+  $app.innerHTML = bar("🏅 My Badges", true) + `
+    <p style="font-weight:800;color:var(--muted);margin:4px">${got} of ${BADGES.length} earned · Best streak: ${S.bestStreak||0} in a row</p>
+    <div class="badges">${BADGES.map(b=>`<div class="bdg ${S.badges[b.id]?'':'off'}"><div class="e">${b.e}</div><b>${esc(b.n)}</b><small>${S.badges[b.id]?"Earned "+fmtDate(S.badges[b.id]):esc(b.d)}</small></div>`).join("")}</div>`;
+  wireBack();
+}
+
+/* ---------- REPORT TEXT (share with Dad) ---------- */
+function reportText(){
+  const lines=[`🐾 ${NAME}'s Study Buddy Report — ${new Date().toLocaleDateString()}`,
+    `Points: ${S.points} · Tests taken: ${S.history.length} · Day streak: ${dayStreak()}`, ""];
+  SUBJECTS.forEach(s=>{ lines.push(`${BANK[s].icon} ${BANK[s].name}: `+LEVELS.map((L,l)=>{const b=best(s,l);return `T${l+1} ${b==null?"–":b+"%"}`;}).join("  ")); });
+  const recent=S.history.slice(-8).reverse();
+  if(recent.length){ lines.push("","Recent tests:"); recent.forEach(h=>lines.push(`• ${fmtDate(h.date)} ${fmtTime(h.date)} — ${BANK[h.s].name} Test ${h.l+1}: ${h.score}/${h.total} (${h.pct}%) in ${fmtDur(h.secs)}`)); }
+  const weak=weakTopics().slice(0,4);
+  if(weak.length){ lines.push("","Needs practice: "+weak.map(w=>w.label).join(", ")); }
+  return lines.join("\n");
+}
+async function shareReport(){
+  const text=reportText();
+  if(navigator.share){ try{ await navigator.share({title:NAME+"'s Study Report", text}); return; }catch(e){ if(e && e.name==="AbortError") return; } }
+  try{ await navigator.clipboard.writeText(text); toast("📋 Report copied! Paste it in a text to Dad."); }
+  catch(e){ modal("Your report", text, [{label:"OK",cls:"primary"}]); }
+}
+function weakTopics(){
+  const c={};
+  S.history.slice(-20).forEach(h=>(h.missed||[]).forEach(m=>{ const key=h.s+"|"+(m.k||"Other"); c[key]=(c[key]||0)+1; }));
+  return Object.entries(c).sort((a,b)=>b[1]-a[1]).map(([k,v])=>{ const [s,t]=k.split("|"); return {label:BANK[s].name+" – "+t, n:v}; });
+}
+
+/* ---------- PARENT ---------- */
+let parentUnlocked=false, pinBuf="";
+function pinScreen(){
+  if(parentUnlocked) return parentScreen();
+  pinBuf="";
+  $app.innerHTML = bar("🔒 Parent Screen", true) + `
+    <div class="pin"><b style="font-size:19px">Enter parent PIN</b>
+      <div class="dots">${[0,1,2,3].map(()=>'<i></i>').join("")}</div>
+      <div class="keys">${[1,2,3,4,5,6,7,8,9,"",0,"⌫"].map(k=>k===""?'<span></span>':`<button data-k="${k}">${k}</button>`).join("")}</div>
+    </div>`;
+  wireBack();
+  const dots=[...$app.querySelectorAll(".dots i")];
+  $app.querySelectorAll(".keys button").forEach(b=>b.onclick=()=>{
+    const k=b.dataset.k;
+    if(k==="⌫") pinBuf=pinBuf.slice(0,-1); else if(pinBuf.length<4) pinBuf+=k;
+    dots.forEach((d,i)=>d.classList.toggle("on",i<pinBuf.length));
+    if(pinBuf.length===4){
+      if(pinBuf===PIN){ parentUnlocked=true; history.replaceState(null,"","#/report"); parentScreen(); }
+      else { const el=$app.querySelector(".dots"); el.classList.add("shake"); setTimeout(()=>{ el.classList.remove("shake"); pinBuf=""; dots.forEach(d=>d.classList.remove("on")); },350); }
+    }
+  });
+}
+function chartSVG(){
+  const h=S.history.slice(-20); if(h.length<1) return "<p class='note'>No tests yet — the chart will appear after the first test.</p>";
+  const W=320,H=150,p=26, colors={science:"#2f6fed",social:"#c9a24a",ela:"#1f9d63",reading:"#e0475b"};
+  const x=i=> p + (h.length===1?(W-2*p)/2:i*(W-2*p)/(h.length-1)), y=v=> H-p - v/100*(H-2*p);
+  let g=`<line x1="${p}" x2="${W-p}" y1="${y(PASS)}" y2="${y(PASS)}" stroke="#1f9d63" stroke-dasharray="4 4" stroke-width="1.5"/><text x="${W-p}" y="${y(PASS)-4}" text-anchor="end" font-size="10" fill="#1f9d63" font-weight="800">${PASS}% pass</text>`;
+  [0,50,100].forEach(v=>g+=`<text x="${p-6}" y="${y(v)+4}" text-anchor="end" font-size="10" fill="#5b6b8c">${v}</text><line x1="${p}" x2="${W-p}" y1="${y(v)}" y2="${y(v)}" stroke="#eef2f9"/>`);
+  g+=`<polyline fill="none" stroke="#9fb3d9" stroke-width="2" points="${h.map((t,i)=>x(i)+","+y(t.pct)).join(" ")}"/>`;
+  h.forEach((t,i)=>g+=`<circle cx="${x(i)}" cy="${y(t.pct)}" r="5" fill="${colors[t.s]}" stroke="#fff" stroke-width="1.5"/>`);
+  const legend=SUBJECTS.map(s=>`<span style="display:inline-flex;align-items:center;gap:4px;margin-right:10px;font-size:12px;font-weight:800"><i style="width:10px;height:10px;border-radius:50%;background:${colors[s]};display:inline-block"></i>${BANK[s].name}</span>`).join("");
+  return `<svg viewBox="0 0 ${W} ${H}" width="100%">${g}</svg><div>${legend}</div>`;
+}
+function parentScreen(){
+  const H=S.history, totalSecs=H.reduce((a,h)=>a+(h.secs||0),0), last=H[H.length-1];
+  const wk=Date.now()-7*864e5, thisWeek=H.filter(h=>new Date(h.date).getTime()>wk);
+  const weak=weakTopics().slice(0,6);
+  const cell=v=> v==null?'<div class="c">–</div>':`<div class="c ${v>=PASS?'ok':v>=70?'mid':'no'}">${v}%</div>`;
+  $app.innerHTML = bar("👨‍👧 Parent Report", true) + `
+    <div class="stats">
+      <div class="stat"><b>${H.length}</b><small>tests total</small></div>
+      <div class="stat"><b>${thisWeek.length}</b><small>this week</small></div>
+      <div class="stat"><b>${Math.round(totalSecs/60)}m</b><small>study time</small></div>
+    </div>
+    <div class="panel"><h3>Last studied</h3><p style="margin:0;font-weight:700">${last?`${fmtDate(last.date)} at ${fmtTime(last.date)} — ${BANK[last.s].name} Test ${last.l+1} (${last.pct}%)`:"Not yet"}</p>
+      <p class="note">Day streak: ${dayStreak()} · Days studied: ${S.days.length} · Points: ${S.points} · Badges: ${Object.keys(S.badges).length}/${BADGES.length}</p></div>
+    <div class="panel"><h3>Best score by level</h3>
+      <div class="grid4"><div></div>${LEVELS.map((L,l)=>`<div class="h">Test ${l+1}<br>${L.icon}</div>`).join("")}
+      ${SUBJECTS.map(s=>`<div>${BANK[s].icon} ${BANK[s].name}</div>${LEVELS.map((_,l)=>cell(best(s,l))).join("")}`).join("")}</div>
+      <p class="note">Green = passed (${PASS}%+), gold = 70–89%, red = under 70%.</p></div>
+    <div class="panel"><h3>Score trend (last 20 tests)</h3>${chartSVG()}</div>
+    <div class="panel"><h3>Topics she misses most</h3>${weak.length?`<ul class="weak">${weak.map(w=>`<li>${esc(w.label)} <span>× ${w.n}</span></li>`).join("")}</ul>`:"<p class='note'>Nothing yet!</p>"}</div>
+    <div class="panel"><h3>Test history</h3>${H.length?`<table><tr><th>When</th><th>Test</th><th>Score</th><th>Time</th></tr>${H.slice().reverse().slice(0,40).map(h=>`<tr><td>${fmtDate(h.date)}<br><small style="color:var(--muted)">${fmtTime(h.date)}</small></td><td>${BANK[h.s].icon} ${BANK[h.s].name}<br><small style="color:var(--muted)">Test ${h.l+1}${h.retryTotal?` · retry ${h.retryFixed}/${h.retryTotal}`:""}</small></td><td class="p ${h.pct>=PASS?'ok':'no'}">${h.pct}%<br><small>${h.score}/${h.total}</small></td><td>${fmtDur(h.secs)}</td></tr>`).join("")}</table>`:"<p class='note'>No tests yet.</p>"}</div>
+    <div class="panel"><h3>Backup &amp; restore</h3>
+      <p class="note" style="margin-top:0">Progress is saved on this phone only. Clearing Safari/Chrome data or switching phones erases it. Copy this backup code to your notes or text it to yourself now and then.</p>
+      <div class="row-btns"><button class="btn" id="bCopy">📋 Copy backup code</button><button class="btn" id="bRep">📤 Share report</button></div>
+      <button class="btn ghost block" id="bRestore">♻️ Restore from a backup code</button>
+      <button class="btn ghost block" id="bReset" style="color:var(--bad)">Reset all progress</button></div>
+    <button class="btn primary block" id="bLock">🔒 Lock parent screen</button>`;
+  wireBack();
+  const code=()=>"ASB1:"+btoa(unescape(encodeURIComponent(JSON.stringify(S))));
+  document.getElementById("bCopy").onclick=async()=>{ try{ await navigator.clipboard.writeText(code()); toast("Backup code copied ✔"); }catch(e){ modal("Backup code","Select and copy this code:\n"+code(),[{label:"Done",cls:"primary"}]); } };
+  document.getElementById("bRep").onclick=shareReport;
+  document.getElementById("bLock").onclick=()=>{ parentUnlocked=false; go("#/"); };
+  document.getElementById("bRestore").onclick=()=>{
+    const m=document.createElement("div"); m.className="modal";
+    m.innerHTML=`<div class="box"><h3>Restore progress</h3><p>Paste a backup code. This replaces what's on this phone.</p><textarea id="rc"></textarea><div class="row-btns" style="margin-top:10px"><button class="btn" id="rcX">Cancel</button><button class="btn primary" id="rcOk">Restore</button></div></div>`;
+    document.body.appendChild(m);
+    m.querySelector("#rcX").onclick=()=>m.remove();
+    m.querySelector("#rcOk").onclick=()=>{ try{ const t=m.querySelector("#rc").value.trim().replace(/^ASB1:/,""); const d=JSON.parse(decodeURIComponent(escape(atob(t))));
+        if(!d || !Array.isArray(d.history)) throw 0; S=Object.assign(blank(),d); save(); m.remove(); toast("Progress restored ✔"); parentScreen(); }
+      catch(e){ toast("That code didn't work — check it was copied fully."); } };
+  };
+  document.getElementById("bReset").onclick=()=>modal("Reset everything?","This erases all scores, badges, and history on this phone.",[
+    {label:"Cancel",cls:"primary"},{label:"Reset",fn:()=>{ S=blank(); save(); toast("Progress reset"); parentScreen(); }}]);
+}
+
+route();
+})();
