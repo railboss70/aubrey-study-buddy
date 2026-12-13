@@ -2,26 +2,44 @@
 (function(){
 "use strict";
 
-const VERSION = "2.0.0";
-const NAME = "Aubrey";
+const VERSION = "3.0.0";
+let NAME = "Aubrey", GRADE = 6;
 const PIN = "8008";
 const PASS = 90;              // % needed to unlock the next level
 const PER_TEST = 15;
-const SUBJECTS = ["science","social","ela","reading"];
+let SUBJECTS = ["science","social","ela","reading"];
+const KIDS = [
+  {id:"aubrey", name:"Aubrey", grade:6, theme:"blue", school:"Cullman City<br>Middle School", subjects:["science","social","ela","reading"]},
+  {id:"river", name:"River", grade:1, theme:"pink", school:"Cullman City<br>Schools", subjects:["reading1","math1","spelling1"]}
+];
 const LEVELS = [
   {name:"Warm-up", icon:"🐾", desc:"Get your paws wet"},
   {name:"Easy", icon:"🐱", desc:"Kitten level"},
   {name:"Medium", icon:"🐶", desc:"Puppy power"},
   {name:"Boss Level", icon:"👑", desc:"Top dog challenge"}
 ];
-const KEY = "aubreyStudyBuddy_v1";
+const KEY = "aubreyStudyBuddy_v1";      // v1/v2 single-player save (migrated)
+const KEY3 = "studyBuddy_v3";
 
 /* ---------- storage ---------- */
 function blank(){ return {points:0, wallet:0, history:[], best:{}, badges:{}, bestStreak:0, days:[], cat:null, purchases:[]}; }
-let S;
-try { S = Object.assign(blank(), JSON.parse(localStorage.getItem(KEY) || "{}")); } catch(e){ S = blank(); }
-if (S.wallet == null || (S.wallet === 0 && S.points > 0 && !(S.purchases||[]).length)) S.wallet = S.points;   // v1 -> v2 upgrade
-function save(){ try { localStorage.setItem(KEY, JSON.stringify(S)); } catch(e){} }
+let S, STORE;
+function fixUp(p){ p = Object.assign(blank(), p||{}); if (p.wallet == null || (p.wallet === 0 && p.points > 0 && !(p.purchases||[]).length)) p.wallet = p.points; return p; }
+try { STORE = JSON.parse(localStorage.getItem(KEY3) || "null"); } catch(e){ STORE = null; }
+if (!STORE){
+  STORE = {profiles:{}, current:null};
+  try { const old = JSON.parse(localStorage.getItem(KEY) || "null"); if (old) STORE.profiles.aubrey = old; } catch(e){}   // bring Aubrey's v1/v2 progress over
+}
+KIDS.forEach(k=>{ STORE.profiles[k.id] = fixUp(STORE.profiles[k.id]); });
+function kid(id){ return KIDS.find(k=>k.id===(id||STORE.current)); }
+function useProfile(id){
+  const k = kid(id); if(!k) return;
+  STORE.current = id; S = STORE.profiles[id]; NAME = k.name; GRADE = k.grade; SUBJECTS = k.subjects;
+  if (window.CAT && CAT.setGrade) CAT.setGrade(GRADE);
+  document.body.className = "theme-"+k.theme+" grade-"+k.grade;
+}
+function save(){ try { if (STORE.current) STORE.profiles[STORE.current] = S; localStorage.setItem(KEY3, JSON.stringify(STORE)); } catch(e){} }
+if (STORE.current && kid()) useProfile(STORE.current); else { STORE.current = null; S = STORE.profiles.aubrey; }
 function best(s,l){ return (S.best[s] && S.best[s][l] != null) ? S.best[s][l] : null; }
 function unlocked(s,l){ return l === 0 || (best(s,l-1) || 0) >= PASS; }
 
@@ -43,15 +61,21 @@ function lev(a,b){
   for(let i=1;i<=m;i++){ const c=[i]; for(let j=1;j<=n;j++){ c[j]=Math.min(p[j]+1,c[j-1]+1,p[j-1]+(a[i-1]===b[j-1]?0:1)); } p=c; }
   return p[n];
 }
-function checkFill(input, answers){
+function checkFill(input, answers, exactOnly){
   const v = norm(input); if(!v) return {ok:false};
   for (const a of answers){ if (norm(a) === v) return {ok:true, exact:true}; }
+  if (exactOnly) return {ok:false};
   if (/^[\d.]+$/.test(v)) return {ok:false};          // numbers must be exact
   for (const a of answers){
     const n = norm(a); const tol = n.length >= 9 ? 2 : n.length >= 5 ? 1 : 0;
     if (tol && lev(v,n) <= tol) return {ok:true, exact:false};
   }
   return {ok:false};
+}
+function speak(text){
+  try{ const ss=window.speechSynthesis; if(!ss) return; ss.cancel();
+    const u=new SpeechSynthesisUtterance(String(text).replace(/[🔊🍕🍪⭐🍎🐟🎈🐚🖍️🐱☐]/gu," ").replace(/___/g,"blank").replace(/−/g," minus ").replace(/\+/g," plus ").replace(/=/g," equals "));
+    u.rate = GRADE<=2 ? 0.85 : 1; u.pitch = 1.1; ss.speak(u); }catch(e){}
 }
 function toast(msg){ const t=document.createElement("div"); t.className="toast"; t.textContent=msg; document.body.appendChild(t); setTimeout(()=>t.remove(),2400); }
 function modal(title, text, buttons){
@@ -87,7 +111,7 @@ function puppy(mood){
 }
 
 /* ---------- badges ---------- */
-const BADGES = [
+const BASE_BADGES = [
   {id:"first", e:"🐾", n:"First Paw-step", d:"Finish your first test"},
   {id:"perfect", e:"😻", n:"Purr-fect Score", d:"Get 100% on any test"},
   {id:"streak5", e:"🔥", n:"Hot Streak", d:"5 right in a row"},
@@ -96,14 +120,11 @@ const BADGES = [
   {id:"tests10", e:"📚", n:"Study Buddy", d:"Finish 10 tests"},
   {id:"days3", e:"📅", n:"3-Day Streak", d:"Study 3 days in a row"},
   {id:"pts1000", e:"💰", n:"1,000 Club", d:"Earn 1,000 points"},
-  {id:"boss_science", e:"⭐", n:"Top Dog: Science", d:"Beat the Science boss"},
-  {id:"boss_social", e:"🏛️", n:"Top Dog: Social Studies", d:"Beat the Social Studies boss"},
-  {id:"boss_ela", e:"✏️", n:"Top Dog: ELA", d:"Beat the ELA boss"},
-  {id:"boss_reading", e:"📖", n:"Top Dog: Reading", d:"Beat the Reading boss"},
-  {id:"champ", e:"🏆", n:"Bearcat Champion", d:"Beat all 4 boss levels"},
+  {id:"champ", e:"🏆", n:"Bearcat Champion", d:"Beat every boss level"},
   {id:"adopt", e:"🐱", n:"Cat Parent", d:"Adopt your sidekick kitten"},
   {id:"fashion", e:"👒", n:"Fashionista", d:"Buy your cat something fancy"}
 ];
+function badgesList(){ return BASE_BADGES.slice(0,8).concat(SUBJECTS.map(s=>({id:"boss_"+s, e:BANK[s].icon, n:"Top Dog: "+BANK[s].name, d:"Beat the "+BANK[s].name+" boss"})), BASE_BADGES.slice(8)); }
 function award(id, list){ if(!S.badges[id]){ S.badges[id]=new Date().toISOString(); list.push(id); } }
 function dayStreak(){
   const set=new Set(S.days); let n=0; const d=new Date();
@@ -135,6 +156,7 @@ function back(){
 window.addEventListener("hashchange", route);
 function route(){
   const parts = (location.hash || "#/").slice(2).split("/");
+  if (!STORE.current || parts[0]==="login"){ document.querySelectorAll('.confetti,.modal,.plus,.catpop').forEach(e=>e.remove()); return loginScreen(); }
   if (quiz && quiz.active && !quiz.done && parts[0] !== "quiz"){ quiz.active=false; }
   window.scrollTo(0,0);
   document.querySelectorAll('.confetti,.modal,.plus,.catpop').forEach(e=>e.remove());
@@ -160,7 +182,8 @@ function homeScreen(){
   const hr=new Date().getHours(); const greet = hr<12?"Good morning":hr<17?"Good afternoon":"Good evening";
   $app.innerHTML = `
     <div class="hero">
-      <div class="school"><img src="img/ccs-cougar.png" alt="Cullman City Bearcats logo"><span>Cullman City<br>Middle School</span></div>
+      <div class="school"><img src="img/ccs-cougar.png" alt="Cullman City Bearcats logo"><span>${kid().school}</span></div>
+      <button class="switch" id="bSwitch">👋 Switch</button>
       <h2>Hi, ${NAME}! 👋</h2>
       <p>${greet}! Ready to study?</p>
       <div class="pets">${S.cat ? CAT.svg(S.cat.breed,S.cat.eq,"happy") : kitten()+puppy()}</div>
@@ -189,6 +212,7 @@ function homeScreen(){
   document.getElementById("bParent").onclick=()=>go("#/parent");
   document.getElementById("bShare").onclick=shareReport;
   document.getElementById("bDone").onclick=sendDaily;
+  document.getElementById("bSwitch").onclick=()=>{ quiz=null; parentUnlocked=false; save(); STORE.current=null; save(); go("#/login"); };
   document.getElementById("bCat").onclick=()=>go("#/cat");
 }
 
@@ -213,12 +237,15 @@ function subjectScreen(s){
 
 /* ---------- QUIZ ---------- */
 function startQuiz(s,l){
-  const pool = BANK[s].levels[l];
+  const lv = BANK[s].levels[l];
+  const pool = typeof lv === "function" ? lv() : lv;
   const qs = shuffle(pool).slice(0, Math.min(PER_TEST, pool.length)).map(q=>prep(q));
   return {s, l, qs, i:0, score:0, streak:0, maxStreak:0, pts:0, missed:[], start:Date.now(), active:true, done:false, retry:false};
 }
 function prep(q){
-  q = Object.assign({}, q);
+  const src = q._src || q;
+  q = Object.assign({}, q, {_src:src});
+  if (q.t==="spell"){ q.t="fill"; q.spell=true; q.q="🔊 Listen, then spell the word."; q.a=[q.w]; q.exact=true; q.say=`Spell ${q.w}. ${q.s} ${q.w}.`; }
   if (q.t==="mc"){ q.correct=q.c[0]; q.opts=shuffle(q.c); }
   if (q.t==="match"){ q.defs=shuffle(q.p.map(p=>p[1])); }
   return q;
@@ -240,18 +267,23 @@ function quizScreen(s,l,isRetry){
 function renderQ(){
   const Q=quiz, q=Q.qs[Q.i], n=Q.qs.length;
   const title = Q.retry ? "🔁 Retry Round" : BANK[Q.s].icon+" "+LEVELS[Q.l].name;
-  const label = {mc:"Multiple choice", tf:"True or false", fill:"Type the answer", match:"Matching"}[q.t];
+  const label = q.spell ? "Spelling" : {mc:"Multiple choice", tf:"True or false", fill:"Type the answer", match:"Matching"}[q.t];
+  const canSpeak = "speechSynthesis" in window && (GRADE<=2 || q.spell);
   let body="";
   if(q.t==="mc") body = q.opts.map((o,k)=>`<button class="choice" data-k="${k}">${esc(o)}</button>`).join("");
   if(q.t==="tf") body = `<div class="tf"><button class="choice" data-v="true">👍 True</button><button class="choice" data-v="false">👎 False</button></div>`;
-  if(q.t==="fill") body = `<input class="fill" id="fillIn" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Type your answer…" enterkeyhint="done"><button class="btn primary block" id="submit">Check answer</button>`;
+  if(q.t==="fill") body = (q.spell?`<button class="btn gold block hear" id="hear">🔊 Hear the word</button>`:"") + `<input class="fill" id="fillIn" ${q.exact&&/^\d+$/.test(q.a[0])?'inputmode="numeric" pattern="[0-9]*"':''} autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Type your answer…" enterkeyhint="done"><button class="btn primary block" id="submit">Check answer</button>`;
   if(q.t==="match") body = q.p.map((p,k)=>`<div class="mrow" data-k="${k}"><b>${esc(p[0])}</b><select data-k="${k}"><option value="">Choose…</option>${q.defs.map(d=>`<option>${esc(d)}</option>`).join("")}</select></div>`).join("") + `<button class="btn primary block" id="submit" disabled>Check answers</button>`;
   $app.innerHTML = bar(title, true) + `
     <div class="qmeta"><span>Question ${Q.i+1} of ${n}</span><span class="streak">${Q.streak>=2?"🔥 "+Q.streak+" in a row":""}</span></div>
     <div class="progress"><div style="width:${(Q.i/n)*100}%"></div></div>
-    <div class="qcard"><span class="qtype">${label}</span><div class="qtext">${esc(q.q)}</div><div id="ans">${body}</div><div id="fb"></div></div>`;
+    <div class="qcard"><span class="qtype">${label}</span>${canSpeak&&!q.spell?'<button class="speak" id="speak" aria-label="Read out loud">🔊</button>':''}<div class="qtext">${esc(q.q)}</div><div id="ans">${body}</div><div id="fb"></div></div>`;
   wireBack();
-  const A=document.getElementById("ans");
+  const A=document.getElementById("ans"); window.__cur = q;
+  const sayIt = ()=> speak(q.spell ? q.say : q.q + (q.t==="mc" ? ". Is it: " + q.opts.join("? ") + "?" : q.t==="tf" ? ". True or false?" : ""));
+  const sp=document.getElementById("speak"), hr=document.getElementById("hear");
+  if(sp) sp.onclick=sayIt; if(hr) hr.onclick=sayIt;
+  if(canSpeak) setTimeout(sayIt, 350);
   if(q.t==="mc") A.querySelectorAll(".choice").forEach(b=>b.onclick=()=>{
     const pick=q.opts[+b.dataset.k], ok=pick===q.correct;
     A.querySelectorAll(".choice").forEach(x=>{ x.disabled=true; if(q.opts[+x.dataset.k]===q.correct) x.classList.add("right"); });
@@ -267,7 +299,7 @@ function renderQ(){
   if(q.t==="fill"){
     const inp=document.getElementById("fillIn"), sub=document.getElementById("submit");
     const go2=()=>{ if(!inp.value.trim()){ inp.classList.add("shake"); setTimeout(()=>inp.classList.remove("shake"),300); return; }
-      const r=checkFill(inp.value,q.a); inp.disabled=true; sub.remove();
+      const r=checkFill(inp.value,q.a,q.exact); inp.disabled=true; sub.remove();
       inp.style.borderColor = r.ok?"var(--good)":"var(--bad)"; inp.style.background = r.ok?"var(--good-l)":"var(--bad-l)";
       answer(r.ok, q.a[0], r.ok && !r.exact ? "Close enough! Check your spelling: "+q.a[0] : null); };
     sub.onclick=go2; inp.onkeydown=e=>{ if(e.key==="Enter") go2(); };
@@ -290,7 +322,7 @@ function answer(ok, correctText, note){
   let gained=0;
   if(ok){ Q.score++; Q.streak++; Q.maxStreak=Math.max(Q.maxStreak,Q.streak);
     gained = Q.retry ? 5 : 10 + (Q.streak>=3 ? 5 : 0); Q.pts+=gained; S.points+=gained; S.wallet+=gained; save(); floatPts(gained);
-  } else { Q.streak=0; Q.missed.push({q:BANK[Q.s].levels[Q.l].find(x=>x.q===q.q) || q}); if(navigator.vibrate) try{navigator.vibrate(80);}catch(e){} }
+  } else { Q.streak=0; Q.missed.push({q:q._src || q}); if(navigator.vibrate) try{navigator.vibrate(80);}catch(e){} }
   const goodLines=["Purr-fect! 😺","Pawsome! 🐶","You nailed it! ⭐","Fur-tastic! 🐾","Way to go, "+NAME+"! 💙","Correct! You're on fire! 🔥"];
   const badLines=["Not quite — but now you know! 💙","Oops! Let's learn this one. 🐾","So close! Here's the answer. ⭐"];
   const head = ok ? goodLines[Math.floor(Math.random()*goodLines.length)] : badLines[Math.floor(Math.random()*badLines.length)];
@@ -331,7 +363,7 @@ function finish(){
     const prev=S.best[Q.s][Q.l];
     if(prev==null || pct>prev) S.best[Q.s][Q.l]=pct;
     S.history.push({s:Q.s,l:Q.l,score:Q.score,total:n,pct,date:new Date().toISOString(),secs,pts:Q.pts,
-      missed:Q.missed.map(m=>({q:m.q.q,k:m.q.k}))});
+      missed:Q.missed.map(m=>({q:m.q.t==="spell"?"Spell: "+m.q.w:m.q.q,k:m.q.k}))});
     award("first",newB);
     if(pct===100) award("perfect",newB);
     if(S.history.length>=10) award("tests10",newB);
@@ -353,8 +385,8 @@ function resultsScreen(secs,pct,newB){
   else if(pct>=70){ title="So close! 🐾"; msg=`You need ${PASS}% to unlock the next level. You've got this!`; }
   else { title="Keep practicing! 💙"; msg="Every try makes your brain stronger. Review the misses and go again!"; }
   const missedList = Q.missed.length ? `<div class="missed"><b>📝 Questions to review (${Q.missed.length})</b><ul>${Q.missed.map(m=>{ const q=m.q;
-      const ans = q.t==="mc"?q.c[0]:q.t==="tf"?(q.a?"True":"False"):q.t==="fill"?q.a[0]:q.p.map(p=>p[0]+" → "+p[1]).join("; ");
-      return `<li>${esc(q.q)}<br><b>✓ ${esc(ans)}</b></li>`; }).join("")}</ul></div>` : "";
+      const ans = q.t==="spell"?q.w:q.t==="mc"?q.c[0]:q.t==="tf"?(q.a?"True":"False"):q.t==="fill"?q.a[0]:q.p.map(p=>p[0]+" → "+p[1]).join("; ");
+      return `<li>${esc(q.t==="spell"?"Spelling word: "+q.s:q.q)}<br><b>✓ ${esc(ans)}</b></li>`; }).join("")}</ul></div>` : "";
   $app.innerHTML = bar(Q.retry?"Retry Results":"Results", true) + `
     <div class="result ${pass||Q.retry?'pass':''}">
       ${S.cat ? `<div class="res-cat">${CAT.svg(S.cat.breed,S.cat.eq,(pass||(Q.retry&&Q.score===n))?"happy":"sassy")}<div class="speech">${esc(CAT.line(Q.retry?(Q.score===n?"pass":"fail"):pct===100?"perfect":(pass&&Q.l===3)?"boss":pass?"pass":"fail",{a:NAME,c:S.cat.name}))}</div></div>`
@@ -363,7 +395,7 @@ function resultsScreen(secs,pct,newB){
       <h2>${esc(title)}</h2>
       <p>${esc(msg)}</p>
       <p>${Q.retry?"":`${Q.score} of ${n} correct · `}⏱ ${fmtDur(secs)} · ⭐ +${Q.pts} points</p>
-      ${newB.length?`<div class="newbadges">${newB.map(id=>{const b=BADGES.find(x=>x.id===id);return `<span class="chip">${b.e} ${esc(b.n)}</span>`;}).join("")}</div><p style="margin-top:8px">New badge${newB.length>1?"s":""} earned!</p>`:""}
+      ${newB.length?`<div class="newbadges">${newB.map(id=>{const b=badgesList().find(x=>x.id===id);return `<span class="chip">${b.e} ${esc(b.n)}</span>`;}).join("")}</div><p style="margin-top:8px">New badge${newB.length>1?"s":""} earned!</p>`:""}
     </div>
     ${Q.missed.length && !Q.retry ? `<button class="btn gold block" id="bRetry">🔁 Retry the ${Q.missed.length} I missed</button>`:""}
     ${unlockedNext?`<button class="btn primary block" id="bNext">Start Test ${Q.l+2}: ${LEVELS[Q.l+1].name} ›</button>`:""}
@@ -382,8 +414,8 @@ function resultsScreen(secs,pct,newB){
 function badgesScreen(){
   const got=Object.keys(S.badges).length;
   $app.innerHTML = bar("🏅 My Badges", true) + `
-    <p style="font-weight:800;color:var(--muted);margin:4px">${got} of ${BADGES.length} earned · Best streak: ${S.bestStreak||0} in a row</p>
-    <div class="badges">${BADGES.map(b=>`<div class="bdg ${S.badges[b.id]?'':'off'}"><div class="e">${b.e}</div><b>${esc(b.n)}</b><small>${S.badges[b.id]?"Earned "+fmtDate(S.badges[b.id]):esc(b.d)}</small></div>`).join("")}</div>`;
+    <p style="font-weight:800;color:var(--muted);margin:4px">${got} of ${badgesList().length} earned · Best streak: ${S.bestStreak||0} in a row</p>
+    <div class="badges">${badgesList().map(b=>`<div class="bdg ${S.badges[b.id]?'':'off'}"><div class="e">${b.e}</div><b>${esc(b.n)}</b><small>${S.badges[b.id]?"Earned "+fmtDate(S.badges[b.id]):esc(b.d)}</small></div>`).join("")}</div>`;
   wireBack();
 }
 
@@ -434,7 +466,7 @@ function pinScreen(){
 }
 function chartSVG(){
   const h=S.history.slice(-20); if(h.length<1) return "<p class='note'>No tests yet — the chart will appear after the first test.</p>";
-  const W=320,H=150,p=26, colors={science:"#2f6fed",social:"#c9a24a",ela:"#1f9d63",reading:"#e0475b"};
+  const W=320,H=150,p=26, pal=["#2f6fed","#c9a24a","#1f9d63","#e0475b"], colors={}; SUBJECTS.forEach((x,i)=>colors[x]=pal[i]);
   const x=i=> p + (h.length===1?(W-2*p)/2:i*(W-2*p)/(h.length-1)), y=v=> H-p - v/100*(H-2*p);
   let g=`<line x1="${p}" x2="${W-p}" y1="${y(PASS)}" y2="${y(PASS)}" stroke="#1f9d63" stroke-dasharray="4 4" stroke-width="1.5"/><text x="${W-p}" y="${y(PASS)-4}" text-anchor="end" font-size="10" fill="#1f9d63" font-weight="800">${PASS}% pass</text>`;
   [0,50,100].forEach(v=>g+=`<text x="${p-6}" y="${y(v)+4}" text-anchor="end" font-size="10" fill="#5b6b8c">${v}</text><line x1="${p}" x2="${W-p}" y1="${y(v)}" y2="${y(v)}" stroke="#eef2f9"/>`);
@@ -449,13 +481,14 @@ function parentScreen(){
   const weak=weakTopics().slice(0,6);
   const cell=v=> v==null?'<div class="c">–</div>':`<div class="c ${v>=PASS?'ok':v>=70?'mid':'no'}">${v}%</div>`;
   $app.innerHTML = bar("👨‍👧 Parent Report", true) + `
+    <div class="kidtabs">${KIDS.map(k=>`<button class="tab ${k.id===STORE.current?'on':''}" data-kid="${k.id}">${k.name}</button>`).join("")}</div>
     <div class="stats">
       <div class="stat"><b>${H.length}</b><small>tests total</small></div>
       <div class="stat"><b>${thisWeek.length}</b><small>this week</small></div>
       <div class="stat"><b>${Math.round(totalSecs/60)}m</b><small>study time</small></div>
     </div>
     <div class="panel"><h3>Last studied</h3><p style="margin:0;font-weight:700">${last?`${fmtDate(last.date)} at ${fmtTime(last.date)} — ${BANK[last.s].name} Test ${last.l+1} (${last.pct}%)`:"Not yet"}</p>
-      <p class="note">Day streak: ${dayStreak()} · Days studied: ${S.days.length} · Points: ${S.points} · Badges: ${Object.keys(S.badges).length}/${BADGES.length}</p></div>
+      <p class="note">Day streak: ${dayStreak()} · Days studied: ${S.days.length} · Points: ${S.points} · Badges: ${Object.keys(S.badges).length}/${badgesList().length}</p></div>
     <div class="panel"><h3>Best score by level</h3>
       <div class="grid4"><div></div>${LEVELS.map((L,l)=>`<div class="h">Test ${l+1}<br>${L.icon}</div>`).join("")}
       ${SUBJECTS.map(s=>`<div>${BANK[s].icon} ${BANK[s].name}</div>${LEVELS.map((_,l)=>cell(best(s,l))).join("")}`).join("")}</div>
@@ -463,30 +496,74 @@ function parentScreen(){
     <div class="panel"><h3>Score trend (last 20 tests)</h3>${chartSVG()}</div>
     <div class="panel"><h3>Topics she misses most</h3>${weak.length?`<ul class="weak">${weak.map(w=>`<li>${esc(w.label)} <span>× ${w.n}</span></li>`).join("")}</ul>`:"<p class='note'>Nothing yet!</p>"}</div>
     <div class="panel"><h3>Test history</h3>${H.length?`<table><tr><th>When</th><th>Test</th><th>Score</th><th>Time</th></tr>${H.slice().reverse().slice(0,40).map(h=>`<tr><td>${fmtDate(h.date)}<br><small style="color:var(--muted)">${fmtTime(h.date)}</small></td><td>${BANK[h.s].icon} ${BANK[h.s].name}<br><small style="color:var(--muted)">Test ${h.l+1}${h.retryTotal?` · retry ${h.retryFixed}/${h.retryTotal}`:""}</small></td><td class="p ${h.pct>=PASS?'ok':'no'}">${h.pct}%<br><small>${h.score}/${h.total}</small></td><td>${fmtDur(h.secs)}</td></tr>`).join("")}</table>`:"<p class='note'>No tests yet.</p>"}</div>
-    <div class="panel"><h3>Backup &amp; restore</h3>
-      <p class="note" style="margin-top:0">Progress is saved on this phone only. Clearing Safari/Chrome data or switching phones erases it. Copy this backup code to your notes or text it to yourself now and then.</p>
-      <div class="row-btns"><button class="btn" id="bCopy">📋 Copy backup code</button><button class="btn" id="bRep">📤 Share report</button></div>
-      <button class="btn ghost block" id="bRestore">♻️ Restore from a backup code</button>
-      <button class="btn ghost block" id="bReset" style="color:var(--bad)">Reset all progress</button></div>
+    <div class="panel"><h3>Move ${esc(NAME)} to another device / backup</h3>
+      <p class="note" style="margin-top:0">Progress is saved on each device separately. To move ${esc(NAME)}'s progress: tap <b>Copy ${esc(NAME)}'s code</b> here, text it to the other device, then on that device open Parent Screen → ${esc(NAME)} → <b>Load a code</b>. Doubles as a backup.</p>
+      <div class="row-btns"><button class="btn" id="bCopy">📋 Copy ${esc(NAME)}'s code</button><button class="btn" id="bRestore">📥 Load a code</button></div>
+      <button class="btn block" id="bRep">📤 Share ${esc(NAME)}'s report</button>
+      <button class="btn ghost block" id="bPinReset">🔑 Reset ${esc(NAME)}'s PIN</button>
+      <button class="btn ghost block" id="bReset" style="color:var(--bad)">Reset ${esc(NAME)}'s progress</button></div>
     <div class="panel"><h3>App version</h3><p style="margin:0;font-weight:800">This phone has version ${VERSION}</p><p class="note">Stars: ${S.points} earned all-time · ${S.wallet} in her wallet · ${(S.purchases||[]).length} cat items bought${S.cat?` · Sidekick: ${esc(S.cat.name)} the ${CAT.BREEDS[S.cat.breed].label}`:""}</p><button class="btn ghost block" id="bUpd">🔄 Check for updates</button></div>
     <button class="btn primary block" id="bLock">🔒 Lock parent screen</button>`;
   wireBack();
-  const code=()=>"ASB1:"+btoa(unescape(encodeURIComponent(JSON.stringify(S))));
+  const code=()=>"ASB3:"+btoa(unescape(encodeURIComponent(JSON.stringify(Object.assign({kidId:STORE.current, savedAt:new Date().toISOString()}, S)))));
+  $app.querySelectorAll("[data-kid]").forEach(b=>b.onclick=()=>{ useProfile(b.dataset.kid); save(); parentScreen(); });
+  document.getElementById("bPinReset").onclick=()=>modal("Reset "+NAME+"'s PIN?", NAME+" will make a new PIN the next time she logs in.", [{label:"Cancel",cls:"primary"},{label:"Reset PIN",fn:()=>{ S.pin=null; save(); toast(NAME+"'s PIN was reset"); }}]);
   document.getElementById("bCopy").onclick=async()=>{ try{ await navigator.clipboard.writeText(code()); toast("Backup code copied ✔"); }catch(e){ modal("Backup code","Select and copy this code:\n"+code(),[{label:"Done",cls:"primary"}]); } };
   document.getElementById("bRep").onclick=shareReport;
   document.getElementById("bUpd").onclick=()=>checkUpdate(true);
-  document.getElementById("bLock").onclick=()=>{ parentUnlocked=false; go("#/"); };
+  document.getElementById("bLock").onclick=()=>{ parentUnlocked=false; STORE.current=null; save(); go("#/login"); };
   document.getElementById("bRestore").onclick=()=>{
     const m=document.createElement("div"); m.className="modal";
-    m.innerHTML=`<div class="box"><h3>Restore progress</h3><p>Paste a backup code. This replaces what's on this phone.</p><textarea id="rc"></textarea><div class="row-btns" style="margin-top:10px"><button class="btn" id="rcX">Cancel</button><button class="btn primary" id="rcOk">Restore</button></div></div>`;
+    m.innerHTML=`<div class="box"><h3>Load a code</h3><p>Paste a code from another device. It replaces that girl's progress on this device.</p><textarea id="rc"></textarea><div class="row-btns" style="margin-top:10px"><button class="btn" id="rcX">Cancel</button><button class="btn primary" id="rcOk">Restore</button></div></div>`;
     document.body.appendChild(m);
     m.querySelector("#rcX").onclick=()=>m.remove();
-    m.querySelector("#rcOk").onclick=()=>{ try{ const t=m.querySelector("#rc").value.trim().replace(/^ASB1:/,""); const d=JSON.parse(decodeURIComponent(escape(atob(t))));
-        if(!d || !Array.isArray(d.history)) throw 0; S=Object.assign(blank(),d); save(); m.remove(); toast("Progress restored ✔"); parentScreen(); }
+    m.querySelector("#rcOk").onclick=()=>{ try{ const t=m.querySelector("#rc").value.trim().replace(/^ASB[13]:/,""); const d=JSON.parse(decodeURIComponent(escape(atob(t))));
+        if(!d || !Array.isArray(d.history)) throw 0;
+        const id = d.kidId && kid(d.kidId) ? d.kidId : STORE.current; delete d.kidId; delete d.savedAt;
+        STORE.profiles[id]=fixUp(d); useProfile(id); save(); m.remove(); toast(kid(id).name+"'s progress loaded ✔"); parentScreen(); }
       catch(e){ toast("That code didn't work — check it was copied fully."); } };
   };
-  document.getElementById("bReset").onclick=()=>modal("Reset everything?","This erases all scores, badges, and history on this phone.",[
-    {label:"Cancel",cls:"primary"},{label:"Reset",fn:()=>{ S=blank(); save(); toast("Progress reset"); parentScreen(); }}]);
+  document.getElementById("bReset").onclick=()=>modal("Reset "+NAME+"'s progress?","This erases "+NAME+"'s scores, badges, stars, cat, and history on this device.",[
+    {label:"Cancel",cls:"primary"},{label:"Reset",fn:()=>{ const pin=S.pin; S=blank(); S.pin=pin; save(); toast("Progress reset"); parentScreen(); }}]);
+}
+
+/* ---------- LOGIN (pick your picture + kid PIN) ---------- */
+let loginKid=null, loginBuf="", newPin=null;
+function loginScreen(){
+  document.body.className = "theme-blue";
+  if(!loginKid){
+    $app.innerHTML = `<div class="login-head"><img src="img/ccs-cougar.png" alt=""><h1>Who's studying?</h1><p>Tap your picture</p></div>
+      <div class="who">${KIDS.map(k=>{ const p=STORE.profiles[k.id];
+        return `<button class="who-card theme-${k.theme}" data-k="${k.id}">${p.cat?CAT.svg(p.cat.breed,p.cat.eq,"happy"):kitten("happy")}<b>${k.name}</b><small>${k.grade===1?"1st grade":k.grade+"th grade"} · ⭐ ${p.points}</small></button>`; }).join("")}</div>
+      <div class="foot">Version ${VERSION} · Go Bearcats! 🐾</div>`;
+    $app.querySelectorAll(".who-card").forEach(b=>b.onclick=()=>{ loginKid=b.dataset.k; loginBuf=""; newPin=null; loginScreen(); });
+    return;
+  }
+  const k=kid(loginKid), p=STORE.profiles[loginKid], creating=!p.pin;
+  document.body.className = "theme-"+k.theme+" grade-"+k.grade;
+  const title = creating ? (newPin ? "Type your secret PIN again" : "Make a secret 4-number PIN") : "Hi "+k.name+"! Type your PIN";
+  $app.innerHTML = `<div class="bar"><button class="back" id="lgBack">‹ Back</button><h1></h1></div>
+    <div class="pin">${p.cat?CAT.svg(p.cat.breed,p.cat.eq,"sassy"):kitten()}<b style="font-size:20px;display:block">${esc(title)}</b>
+    ${creating?`<p class="note">Don't tell your sister! 🤫</p>`:""}
+    <div class="dots">${[0,1,2,3].map(()=>'<i></i>').join("")}</div>
+    <div class="keys">${[1,2,3,4,5,6,7,8,9,"",0,"⌫"].map(x=>x===""?'<span></span>':`<button data-k="${x}">${x}</button>`).join("")}</div>
+    ${!creating?`<p class="note" style="margin-top:14px">Forgot your PIN? Ask Dad to reset it on the Parent Screen.</p>`:""}</div>`;
+  document.getElementById("lgBack").onclick=()=>{ loginKid=null; loginScreen(); };
+  const dots=[...$app.querySelectorAll(".dots i")];
+  $app.querySelectorAll(".keys button").forEach(b=>b.onclick=()=>{
+    const x=b.dataset.k; if(x==="⌫") loginBuf=loginBuf.slice(0,-1); else if(loginBuf.length<4) loginBuf+=x;
+    dots.forEach((d,i)=>d.classList.toggle("on",i<loginBuf.length));
+    if(loginBuf.length<4) return;
+    const entered=loginBuf; loginBuf="";
+    const bad=()=>{ const el=$app.querySelector(".dots"); el.classList.add("shake"); setTimeout(()=>{ el.classList.remove("shake"); dots.forEach(d=>d.classList.remove("on")); },350); };
+    if(creating){
+      if(!newPin){ newPin=entered; return loginScreen(); }
+      if(entered!==newPin){ newPin=null; toast("Those didn't match. Let's try again!"); return loginScreen(); }
+      p.pin=newPin; newPin=null;
+    } else if(entered!==p.pin && entered!==PIN){ return bad(); }
+    const id=loginKid; loginKid=null; useProfile(id); save();
+    if(location.hash==="#/" || location.hash==="") route(); else go("#/");
+  });
 }
 
 /* ---------- SIDEKICK: speech bubble ---------- */

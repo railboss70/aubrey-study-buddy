@@ -1,8 +1,12 @@
-# Aubrey's Study Buddy
+# Study Buddy (Aubrey & River)
 
-A phone-friendly study app for 6th grade exam review: Science, Social Studies, ELA and Reading.
-Each subject has 4 tests (Warm-up, Easy, Medium, Boss Level). Pass a test with 90% to unlock the next one.
+Phone-friendly study app with logins for two sisters.
+
+- **Aubrey (6th grade):** Science, Social Studies, ELA, Reading, built from her study guides.
+- **River (1st → 2nd grade):** Reading, Math (new questions every test), Spelling (read aloud).
+
+Each subject has 4 tests (Warm-up, Easy, Medium, Boss). 90% unlocks the next one.
+Sidekick kittens, a star boutique, badges, a Parent Screen, and a daily report for Dad.
 
 Open it at: https://railboss70.github.io/aubrey-study-buddy/
-
-Current version: see version.json (v2.0.0 adds the sidekick cat, star boutique, daily report for Dad, and Back button fixes).
+Current version: see version.json

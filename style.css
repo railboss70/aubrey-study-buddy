@@ -212,3 +212,31 @@ textarea{width:100%;min-height:90px;font:inherit;font-size:13px;border:2px solid
 .bgprev,.noneprev{width:70px;height:48px;border-radius:10px;display:grid;place-items:center;font-size:22px}
 .update{position:fixed;left:10px;right:10px;top:10px;z-index:60;background:var(--ink);color:#fff;border-radius:16px;padding:12px 14px;font-weight:800;display:flex;align-items:center;justify-content:space-between;gap:10px;box-shadow:var(--shadow)}
 .update button{border:0;background:var(--gold);color:#fff;font-weight:900;border-radius:999px;padding:8px 14px;cursor:pointer}
+
+/* ---------- v3: profiles, pink theme, read-aloud ---------- */
+body.theme-pink{--blue:#e0559a;--blue-d:#b8336f;--blue-l:#ffe8f3;--sky:#ffc9e3;--shadow:0 6px 18px rgba(184,51,111,.13);background:linear-gradient(180deg,#ffdcee 0%,#fff4fa 40%,#fff4fa 100%)}
+body.theme-pink .bar{background:linear-gradient(180deg,#ffdcee 75%,rgba(255,220,238,0))}
+body.theme-pink .hero{background:linear-gradient(135deg,#e0559a 0%,#f58cc0 100%)}
+body.theme-pink .progress div{background:linear-gradient(90deg,#e0559a,#ff9ccc)}
+.hero .switch{position:absolute;top:14px;right:14px;border:0;background:rgba(255,255,255,.92);color:var(--blue-d);font-weight:900;border-radius:999px;padding:7px 12px;font-size:14px;cursor:pointer}
+.login-head{text-align:center;padding-top:28px}
+.login-head img{width:70px;height:70px;border-radius:16px}
+.login-head h1{margin:10px 0 2px;font-size:30px;font-weight:900}
+.login-head p{margin:0;color:var(--muted);font-weight:800}
+.who{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:22px}
+.who-card{border:0;border-radius:24px;padding:14px 8px 16px;box-shadow:var(--shadow);cursor:pointer;display:flex;flex-direction:column;align-items:center;background:linear-gradient(180deg,#fff,#eaf2ff)}
+.who-card.theme-pink{background:linear-gradient(180deg,#fff,#ffe3f1)}
+.who-card svg{width:120px;height:136px}
+.who-card b{font-size:24px;font-weight:900}
+.who-card small{color:var(--muted);font-weight:800}
+.who-card:active{transform:scale(.97)}
+.pin > svg{width:100px;height:114px;display:block;margin:0 auto 6px}
+.kidtabs{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:6px 0}
+.kidtabs .tab{font-size:16px;padding:10px}
+.speak{float:right;border:0;background:var(--blue-l);border-radius:999px;width:44px;height:44px;font-size:22px;cursor:pointer;margin:-4px -4px 0 6px}
+.speak:active{transform:scale(.92)}
+.btn.hear{font-size:20px;padding:18px;margin:0 0 12px}
+.qtext{white-space:pre-line}
+body.grade-1 .qtext{font-size:23px}
+body.grade-1 .choice{font-size:20px;padding:15px 16px}
+body.grade-1 input.fill{font-size:24px;text-align:center;letter-spacing:.06em}

@@ -176,8 +176,25 @@ const LINES = {
   broke: ["We can't afford that yet. Go answer some questions. Chop chop!",
           "Our wallet is crying, {a}. Go study and make it smile."]
 };
+let grade = 6;
+function setGrade(g){ grade = g; }
+const LINES1 = {
+  adopt: ["Hi! I'm {c}. I am the fanciest kitty ever. Let's be best friends!"],
+  home: ["Hi {a}! Let's learn! Then buy me a bow.","I'm the smartest kitty in town. You're the smartest kid!","Every star makes me sparkle more! Let's get stars!","I was NOT waiting for you. Okay, I was. Let's play!","Reading makes me purr. Math makes me purr louder!"],
+  start: ["Let's go, {a}! You've got this!","Test time! I'll sit right here and look fabulous.","Ready? Let's be super smart!"],
+  right: ["Great job, {a}! That should buy me a bow!","You got it! I knew you would!","Yes! You are so smart. Like me!","Purr-fect! Do it again!","Wow! I'm doing a happy dance!","Correct! I want a crown now, please."],
+  wrong: ["Oopsie! That one was tricky. Next one!","That's okay! Even kitties make mistakes. Sometimes.","Shake it off! You'll get the next one!","Let's read the fun fact together. Then we zoom!"],
+  streak: ["{n} in a row! You're a superstar!","WOW! {n} right! My whiskers are wiggling!","{n} in a row! You're on fire! But please don't burn my fur!"],
+  perfect: ["ALL OF THEM RIGHT?! I need a party hat!","100%! You're the best! I'm the second best."],
+  pass: ["You passed! Hooray! Now, about my new hat...","Yay! Let's tell Dad! And buy me something!"],
+  boss: ["You beat the BOSS! Bow down, everybody!"],
+  fail: ["Almost! Let's try again. I believe in you!","So close! One more try!"],
+  retry: ["Let's fix the tricky ones! Ready?"],
+  buy: ["I LOVE it! I look so pretty!","Ooh, so fancy! Thank you!","I'm never taking this off!"],
+  broke: ["We need more stars for that! Let's go learn!"]
+};
 function line(kind, vars){
-  const arr = LINES[kind] || [""]; let t = arr[Math.floor(Math.random()*arr.length)];
+  const arr = (grade<=2 && LINES1[kind]) || LINES[kind] || [""]; let t = arr[Math.floor(Math.random()*arr.length)];
   Object.entries(vars||{}).forEach(([k,v])=>{ t = t.split("{"+k+"}").join(v); });
   return t;
 }
@@ -196,7 +213,10 @@ const ACH = {
   boss_social: ["Top Dog: Social Studies", "She conquered the 13 Colonies Boss Level. That's 13 colonies. You can probably name 9.", "Taxation without representation."],
   boss_ela: ["Top Dog: ELA", "Grammar Boss defeated. She will now correct your text messages.", "You're welcome. Your welcome. One of those."],
   boss_reading: ["Top Dog: Reading", "Reading Boss defeated. Her figurative language is now 'off the charts,' which is, ironically, figurative language.", "A metaphorical trophy."],
-  champ: ["Bearcat Champion", "ALL FOUR BOSS LEVELS DEFEATED. This has never been done before. By her. Today.", "Ice cream. This one is actually on you, Dad."],
+  boss_reading1: ["Top Dog: Reading", "Your first grader defeated the Reading Boss Level. She read words with two meanings and figured out stories from clues. Detective-level stuff.", "A library card. Metaphorically. Okay, maybe literally."],
+  boss_math1: ["Top Dog: Math", "Math Boss defeated, including borrowing and carrying. She is six or seven years old. Let that sink in.", "She now knows exactly how much allowance she should be getting."],
+  boss_spelling1: ["Top Dog: Spelling", "Spelling Boss defeated. Bossy R, tricky words, the whole gang. The dictionary is nervous.", "The right to correct your grocery list."],
+  champ: ["Bearcat Champion", "EVERY BOSS LEVEL DEFEATED. This has never been done before. By her. Today.", "Ice cream. This one is actually on you, Dad."],
   adopt: ["Cat Parent", "Your daughter has adopted a sidekick kitten. The kitten has already demanded a crown.", "Responsibility. Litter box not included (it's digital)."],
   fashion: ["Fashionista", "She has made her first purchase in the cat boutique. Retail therapy has been unlocked.", "Your real credit card is safe. For now."]
 };
@@ -204,6 +224,9 @@ const PERFECT = {
   reading: "Your daughter knows how to read. She just scored 100% on her Reading test. Reward: There is no reward. She is in the 6th grade. She should know how to read.",
   science: "Your daughter scored 100% on the Life Cycle of a Star. She now knows what a red supergiant is. You do not. Reward: None. The stars do not care about your feelings.",
   social: "Your daughter scored 100% on the 13 Colonies. King James I would be proud. Or furious. Hard to say with kings. Reward: A charter to do absolutely nothing.",
+  reading1: "Your first grader got every Reading question right. She is now officially overqualified for picture books. Reward: Bedtime stories, except now SHE reads them to YOU.",
+  math1: "Your daughter can add. And subtract. She just got 100% on Math. Reward: She will now count exactly how many cookies you owe her.",
+  spelling1: "Your daughter spelled every single word right. She can spell 'because.' Many adults on the internet cannot. Reward: None. B-E-C-A-U-S-E.",
   ela: "Your daughter scored 100% on Grammar. She can identify a run-on sentence from across the room and she will tell you about it. Reward: Proper punctuation, which is its own reward, apparently."
 };
 function tierLine(p){
@@ -213,5 +236,5 @@ function tierLine(p){
   return "Rough round. The questions won this time. They have been warned.";
 }
 
-return {BREEDS, SLOTS, ITEMS, BG, svg, itemPreview, line, ACH, PERFECT, tierLine};
+return {BREEDS, SLOTS, ITEMS, BG, svg, itemPreview, line, setGrade, ACH, PERFECT, tierLine};
 })();
