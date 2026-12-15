@@ -88,7 +88,9 @@ const SPELLS = [
   {id:"freeze", name:"Freeze Ray", price:200, dmg:1, shield:true, emoji:"❄️", color:"#38bdf8", desc:"1 damage + freezes the villain's next attack."},
   {id:"hairball", name:"Hairball Hurricane", price:250, dmg:2, emoji:"🌀", color:"#a3a3a3", desc:"Gross but powerful. 2 damage."},
   {id:"rainbow", name:"Rainbow Blast", price:350, dmg:2, heal:1, emoji:"🌈", color:"#f59e0b", desc:"2 damage + heals 1 heart."},
-  {id:"starstorm", name:"Star Storm", price:500, dmg:3, emoji:"🌠", color:"#eab308", desc:"A storm of shooting stars. 3 damage!"}
+  {id:"starstorm", name:"Star Storm", price:500, dmg:3, emoji:"🌠", color:"#eab308", desc:"A storm of shooting stars. 3 damage!"},
+  {id:"snowball", name:"Snowball Barrage", price:275, dmg:2, shield:true, emoji:"⛄", color:"#7dd3fc", holiday:true, desc:"Holiday spell! 2 damage + freezes the villain's next attack."},
+  {id:"candystrike", name:"Candy Cane Strike", price:300, dmg:2, heal:1, emoji:"🍬", color:"#ef4444", holiday:true, desc:"Holiday spell! 2 damage + heals 1 heart."}
 ];
 /* ---------- legendary loot (3 per boss: outfit, trophy, spell) ---------- */
 const LOOT = {

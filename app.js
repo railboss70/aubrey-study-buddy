@@ -2,7 +2,7 @@
 (function(){
 "use strict";
 
-const VERSION = "4.0.0";
+const VERSION = "4.1.0";
 let NAME = "Aubrey", GRADE = 6;
 const PIN = "8008";
 const PASS = 90;              // % needed to unlock the next level
@@ -747,11 +747,11 @@ function adoptScreen(){
 }
 
 /* ---------- SIDEKICK: room + boutique ---------- */
-let shopTab="hat";
+let shopTab = new Date().getMonth()===11 ? "holiday" : "hat";
 function catScreen(){
   const c=S.cat, owned=new Set(S.purchases||[]), bg=CAT.BG[c.eq.bg||"none"];
-  const items=CAT.ITEMS.filter(i=>i.slot===shopTab).concat(BATTLE.LEG_OUTFITS.filter(i=>i.slot===shopTab && owned.has(i.id)));
-  const tabs=CAT.SLOTS.concat([{id:"spells",label:"Spells",icon:"🪄"}]);
+  const items=shopTab==="holiday" ? CAT.ITEMS.filter(i=>i.holiday) : CAT.ITEMS.filter(i=>i.slot===shopTab).concat(BATTLE.LEG_OUTFITS.filter(i=>i.slot===shopTab && owned.has(i.id)));
+  const tabs=[{id:"holiday",label:"Holiday",icon:"🎄"}].concat(CAT.SLOTS, [{id:"spells",label:"Spells",icon:"🪄"}]);
   const trophies=BATTLE.TROPHIES.filter(t=>(S.loot[t.boss]||[]).includes("trophy"));
   $app.innerHTML = bar("🐱 "+c.name+"'s Room", true) + `
     <div class="room" style="background:${bg.css}">
@@ -761,11 +761,12 @@ function catScreen(){
       <div class="shelf">${trophies.length?trophies.map(t=>`<span title="${esc(t.name)}"><i>${t.emoji}</i><small>${esc(t.name)}</small></span>`).join(""):'<em>🏆 Beat a Boss Level to win trophies for this shelf!</em>'}</div>
     </div>
     <div class="wallet">⭐ ${S.wallet} stars to spend <small>· ${S.points} earned all-time</small></div>
-    <div class="tabs five">${tabs.map(t=>`<button class="tab ${t.id===shopTab?'on':''}" data-t="${t.id}">${t.icon}<br>${t.label}</button>`).join("")}</div>
+    <div class="tabs six">${tabs.map(t=>`<button class="tab ${t.id===shopTab?'on':''}" data-t="${t.id}">${t.icon}<br>${t.label}</button>`).join("")}</div>
     ${shopTab==="spells" ? `<p class="note" style="text-align:center;margin:4px 0 8px">Spells are cast during Boss Level battles. Every 3 right answers charges one!</p><div class="shop spellshop">${BATTLE.SPELLS.concat(BATTLE.LEG_SPELLS.filter(x=>ownedSpells().some(o=>o.id===x.id))).map(sp=>{ const own=ownedSpells().some(o=>o.id===sp.id);
         return `<button class="item spellitem ${own?'own on':''} ${sp.legendary?'leg':''}" data-sp="${sp.id}"><span class="se" style="--c:${sp.color}">${sp.emoji}</span><b>${esc(sp.name)}</b><small>${own?(sp.legendary?'⭐ Legendary':'✓ In spellbook'):'⭐ '+sp.price}</small><small class="sd">${esc(sp.desc.replace("Legendary! ",""))}</small></button>`; }).join("")}</div>` :
     `<div class="shop">${items.map(it=>{ const own=owned.has(it.id), on=c.eq[it.slot]===it.id;
       return `<button class="item ${own?'own':''} ${on?'on':''} ${it.legendary?'leg':''}" data-i="${it.id}">${it.legendary?`<svg viewBox="${it.slot==="hat"?"10 -8 80 50":it.slot==="eyes"?"18 34 64 34":"22 66 56 40"}" class="itemsvg">${BATTLE.itemArt(it.id)}</svg>`:CAT.itemPreview(it)}<b>${esc(it.name)}</b><small>${on?'✓ Wearing':own?(it.legendary?'⭐ Legendary · tap':'Tap to wear'):'⭐ '+it.price}</small></button>`; }).join("")}
+      ${shopTab==="holiday"?`<button class="item spellitem holspell" data-sp="snowball"><span class="se" style="--c:#7dd3fc">⛄</span><b>Snowball Barrage</b><small>${ownedSpells().some(o=>o.id==="snowball")?"✓ In spellbook":"⭐ 275"}</small><small class="sd">Spell: 2 damage + freeze</small></button><button class="item spellitem holspell" data-sp="candystrike"><span class="se" style="--c:#ef4444">🍬</span><b>Candy Cane Strike</b><small>${ownedSpells().some(o=>o.id==="candystrike")?"✓ In spellbook":"⭐ 300"}</small><small class="sd">Spell: 2 damage + heal</small></button>`:""}
       ${c.eq[shopTab]?`<button class="item off" data-off="1"><div class="noneprev">🚫</div><b>Take off</b><small>Remove</small></button>`:""}
     </div>`}`;
   wireBack();

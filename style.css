@@ -306,3 +306,6 @@ body.grade-1 input.fill{font-size:24px;text-align:center;letter-spacing:.06em}
 .spellitem .sd{color:var(--muted)!important;font-size:10.5px!important;font-weight:700!important;line-height:1.15}
 .ar-kit .ar-art{background:radial-gradient(circle,rgba(255,255,255,.35) 0%,rgba(255,255,255,0) 68%);border-radius:50%}
 .ar-vil .ar-art{background:radial-gradient(circle,rgba(255,120,120,.25) 0%,rgba(255,255,255,0) 68%);border-radius:50%}
+.tabs.six{grid-template-columns:repeat(6,1fr);gap:5px}.tabs.six .tab{font-size:11px;padding:7px 1px}
+.item.hol,.tab[data-t=holiday]{}
+.tab[data-t=holiday]:not(.on){background:linear-gradient(180deg,#fff,#e9f8ee);color:#157a38}

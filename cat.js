@@ -17,6 +17,16 @@ const SLOTS = [
   {id:"bg", label:"Rooms", icon:"🏰"}
 ];
 const ITEMS = [
+  {id:"santa", slot:"hat", name:"Santa Hat", price:120, holiday:true},
+  {id:"elf", slot:"hat", name:"Elf Hat", price:100, holiday:true},
+  {id:"antlers", slot:"hat", name:"Reindeer Antlers", price:150, holiday:true},
+  {id:"rudolph", slot:"eyes", name:"Glowing Red Nose", price:80, holiday:true},
+  {id:"snowspecs", slot:"eyes", name:"Snowflake Specs", price:130, holiday:true},
+  {id:"candycane", slot:"neck", name:"Candy Cane Scarf", price:110, holiday:true},
+  {id:"lights", slot:"neck", name:"Christmas Lights", price:160, holiday:true},
+  {id:"holly", slot:"neck", name:"Holly Collar", price:90, holiday:true},
+  {id:"winter", slot:"bg", name:"Winter Wonderland", price:200, holiday:true},
+  {id:"fireplace", slot:"bg", name:"Cozy Fireplace", price:250, holiday:true},
   {id:"party", slot:"hat", name:"Party Hat", price:50},
   {id:"bow", slot:"hat", name:"Pink Bow", price:60},
   {id:"beanie", slot:"hat", name:"Cozy Beanie", price:90},
@@ -45,12 +55,17 @@ const BG = {
   beach:   {css:"linear-gradient(180deg,#ff9a76 0%,#ffcf8b 45%,#7fd3e8 70%,#f3dfb1 100%)", deco:"🌴 ☀️ 🐚"},
   rainbow: {css:"linear-gradient(180deg,#ffd6e0,#ffe9c7,#fffbc7,#d6f5d6,#d6e9ff,#e7d6ff)", deco:"🌈 ☁️ 🦄"},
   castle:  {css:"linear-gradient(180deg,#ffd1e8,#ffeaf4)", deco:"🏰 💖 🎀"},
+  winter:  {css:"linear-gradient(180deg,#bfe3ff 0%,#e8f6ff 60%,#ffffff 100%)", deco:"❄️ ⛄ 🌲 ❄️"},
+  fireplace:{css:"linear-gradient(180deg,#7a2e1f 0%,#b8452a 55%,#5a2a1a 100%)", deco:"🧦 🎄 🔥 🎁"},
   throne:  {css:"linear-gradient(180deg,#5a1730,#a0283f)", deco:"👑 🕯️ 💎 🕯️"}
 };
 
 /* ---------- art ---------- */
 function hat(id){
   switch(id){
+    case "santa": return '<path d="M24 30 Q34 -2 62 2 Q84 6 88 30 L80 31 Q78 16 66 12 Q72 22 74 30 Z" fill="#e0242f"/><path d="M62 4 Q80 8 84 24" stroke="#b5141e" stroke-width="2" fill="none" opacity=".6"/><rect x="20" y="25" width="60" height="10" rx="5" fill="#fff"/><circle cx="85" cy="33" r="6.5" fill="#fff"/>';
+    case "elf": return '<path d="M30 30 L70 30 Q66 10 76 -2 Q52 2 30 30 Z" fill="#1f9d4a"/><path d="M28 26 h44 v8 h-44z" fill="#e0242f"/><path d="M32 26 l4 8 4 -8 4 8 4 -8 4 8 4 -8 4 8 4 -8 4 8" stroke="#fff" stroke-width="1.2" fill="none"/><circle cx="76" cy="-2" r="4.5" fill="#f2c94c" stroke="#b8902f" stroke-width="1"/>';
+    case "antlers": return '<g stroke="#8b5a2b" stroke-width="4.5" stroke-linecap="round" fill="none"><path d="M30 26 Q22 12 26 0 M25 12 Q15 10 12 2 M26 4 Q32 -2 34 -6"/><path d="M70 26 Q78 12 74 0 M75 12 Q85 10 88 2 M74 4 Q68 -2 66 -6"/></g><circle cx="40" cy="28" r="3" fill="#e0242f"/><circle cx="44" cy="27" r="3" fill="#e0242f"/><path d="M42 24 q-6 -6 -10 -2 q4 4 10 2 q6 -6 10 -2 q-4 4 -10 2" fill="#1f9d4a"/>';
     case "party": return '<path d="M38 30 L62 30 L50 0 Z" fill="#ff7aa8"/><path d="M41 22 L59 22 M44 14 L56 14 M47 7 L53 7" stroke="#ffe066" stroke-width="3"/><circle cx="50" cy="1" r="4" fill="#ffe066"/>';
     case "bow": return '<g transform="translate(66 22) rotate(18)"><path d="M0 0 L-13 -8 L-13 8 Z M0 0 L13 -8 L13 8 Z" fill="#ff6fa3" stroke="#d94680" stroke-width="1.5"/><circle r="4" fill="#d94680"/></g>';
     case "beanie": return '<path d="M20 36 Q22 6 50 6 Q78 6 80 36 Z" fill="#3b7bf0"/><rect x="18" y="30" width="64" height="10" rx="5" fill="#245bc4"/><path d="M30 16 v14 M40 10 v20 M50 8 v22 M60 10 v20 M70 16 v14" stroke="#5a92f5" stroke-width="2"/><circle cx="50" cy="5" r="6" fill="#ffffff"/>';
@@ -63,6 +78,8 @@ function hat(id){
 }
 function eyes(id){
   switch(id){
+    case "rudolph": return '<circle cx="50" cy="59" r="6.5" fill="#ff2a3a"/><circle cx="48" cy="57" r="2" fill="#fff" opacity=".7"/><circle cx="50" cy="59" r="10" fill="#ff2a3a" opacity=".18"/>';
+    case "snowspecs": return '<g fill="rgba(200,235,255,.45)" stroke="#5bb8f0" stroke-width="2.5"><circle cx="38" cy="50" r="9"/><circle cx="62" cy="50" r="9"/></g><path d="M47 49 q3 -3 6 0" stroke="#5bb8f0" stroke-width="2.5" fill="none"/><g stroke="#fff" stroke-width="1.4" stroke-linecap="round"><path d="M38 44 v12 M33 47 l10 6 M33 53 l10 -6"/><path d="M62 44 v12 M57 47 l10 6 M57 53 l10 -6"/></g>';
     case "round": return '<g fill="rgba(255,255,255,.25)" stroke="#2b2b35" stroke-width="2.5"><circle cx="38" cy="50" r="9"/><circle cx="62" cy="50" r="9"/></g><path d="M47 49 q3 -3 6 0" stroke="#2b2b35" stroke-width="2.5" fill="none"/>';
     case "hearts": return '<g fill="#e0475b" stroke="#a82b3c" stroke-width="1.2"><path d="M38 59 L28 49 A5.5 5.5 0 0 1 38 43 A5.5 5.5 0 0 1 48 49 Z"/><path d="M62 59 L52 49 A5.5 5.5 0 0 1 62 43 A5.5 5.5 0 0 1 72 49 Z"/></g><path d="M48 48 h4" stroke="#a82b3c" stroke-width="2"/><path d="M33 47 l3 -2" stroke="#fff" stroke-width="1.5" opacity=".7"/>';
     case "monocle": return '<circle cx="62" cy="50" r="9" fill="rgba(255,255,255,.25)" stroke="#c9a24a" stroke-width="3"/><path d="M70 55 Q76 70 72 82" stroke="#c9a24a" stroke-width="1.5" fill="none"/>';
@@ -72,6 +89,9 @@ function eyes(id){
 }
 function neck(id){
   switch(id){
+    case "candycane": return '<rect x="27" y="74" width="46" height="10" rx="5" fill="#fff"/><g stroke="#e0242f" stroke-width="3.5"><path d="M31 84 l6 -10 M39 84 l6 -10 M47 84 l6 -10 M55 84 l6 -10 M63 84 l6 -10"/></g><path d="M60 80 l5 22 l8 -2 l-4 -20z" fill="#fff" stroke="#e0242f" stroke-width="1.5"/><path d="M62 86 l8 -2 M63 92 l8 -2 M64 98 l7 -2" stroke="#e0242f" stroke-width="2"/>';
+    case "lights": return '<path d="M26 76 Q38 86 50 80 Q62 86 74 76" stroke="#2f4f2f" stroke-width="1.6" fill="none"/>'+[["#e0242f",31,82],["#f2c94c",39,86],["#2f6fed",47,83],["#1f9d4a",55,85],["#e0559a",63,84],["#f2c94c",70,80]].map(([c,x,y])=>`<ellipse cx="${x}" cy="${y}" rx="2.6" ry="4" fill="${c}"/><ellipse cx="${x}" cy="${y}" rx="5" ry="6" fill="${c}" opacity=".25"/>`).join("");
+    case "holly": return '<rect x="30" y="77" width="40" height="6" rx="3" fill="#1f9d4a"/><g fill="#157a38"><path d="M50 84 q-10 -2 -14 6 q8 2 14 -6z"/><path d="M50 84 q10 -2 14 6 q-8 2 -14 -6z"/></g><circle cx="47" cy="85" r="2.6" fill="#e0242f"/><circle cx="53" cy="85" r="2.6" fill="#e0242f"/><circle cx="50" cy="88" r="2.6" fill="#e0242f"/>';
     case "bell": return '<rect x="30" y="76" width="40" height="7" rx="3.5" fill="#e0475b"/><circle cx="50" cy="87" r="5" fill="#f2c94c" stroke="#b8902f" stroke-width="1.2"/><path d="M47 88 h6" stroke="#8a6a1a" stroke-width="1.2"/>';
     case "bowtie": return '<path d="M50 82 L37 74 L37 90 Z M50 82 L63 74 L63 90 Z" fill="#2f6fed" stroke="#1d4fbf" stroke-width="1.2"/><rect x="46" y="78" width="8" height="8" rx="2" fill="#1d4fbf"/>';
     case "scarf": return '<rect x="27" y="74" width="46" height="10" rx="5" fill="#3b7bf0"/><path d="M33 74 v10 M41 74 v10 M49 74 v10 M57 74 v10 M65 74 v10" stroke="#9cc0ff" stroke-width="2"/><path d="M58 80 l6 22 l9 -3 l-5 -19z" fill="#3b7bf0"/>';
