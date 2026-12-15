@@ -6,7 +6,7 @@ Phone-friendly study app with logins for two sisters.
 - **River (1st → 2nd grade):** Reading, Math (new questions every test), Spelling (read aloud).
 
 Each subject has 4 tests (Warm-up, Easy, Medium, Boss). 90% unlocks the next one.
-Sidekick kittens, a star boutique, badges, a Parent Screen, and a daily report for Dad.
+Sidekick kittens, a star boutique, spells, boss-villain battles with Legendary Loot, badges, a Parent Screen, and a daily report for Dad.
 
 Open it at: https://railboss70.github.io/aubrey-study-buddy/
 Current version: see version.json

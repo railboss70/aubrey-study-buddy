@@ -59,7 +59,7 @@ function hat(id){
     case "wizard": return '<path d="M26 32 Q50 24 74 32 L58 -2 Q54 -6 52 0 Z" fill="#6a4bc9"/><ellipse cx="50" cy="32" rx="28" ry="5" fill="#553aa8"/><path d="M48 12 l1.5 3 3.3 .5 -2.4 2.3 .6 3.3 -3 -1.6 -3 1.6 .6 -3.3 -2.4 -2.3 3.3 -.5z" fill="#ffe066"/><circle cx="60" cy="22" r="1.6" fill="#ffe066"/><circle cx="40" cy="26" r="1.4" fill="#ffe066"/>';
     case "crown": return '<path d="M32 32 L32 12 L41 22 L50 4 L59 22 L68 12 L68 32 Z" fill="#f2c94c" stroke="#b8902f" stroke-width="2"/><rect x="32" y="27" width="36" height="6" fill="#e0b83c"/><circle cx="50" cy="20" r="3.5" fill="#e0475b"/><circle cx="40" cy="28" r="2.2" fill="#3b82f6"/><circle cx="60" cy="28" r="2.2" fill="#1f9d63"/><circle cx="50" cy="4" r="2.5" fill="#fff"/>';
   }
-  return "";
+  return (id && window.BATTLE) ? BATTLE.itemArt(id) : "";
 }
 function eyes(id){
   switch(id){
@@ -68,7 +68,7 @@ function eyes(id){
     case "monocle": return '<circle cx="62" cy="50" r="9" fill="rgba(255,255,255,.25)" stroke="#c9a24a" stroke-width="3"/><path d="M70 55 Q76 70 72 82" stroke="#c9a24a" stroke-width="1.5" fill="none"/>';
     case "stars": return '<g fill="#f2c94c" stroke="#b8902f" stroke-width="1.2"><path d="M38 40 l3 7 7.5 .6 -5.7 4.9 1.8 7.3 -6.6 -4 -6.6 4 1.8 -7.3 -5.7 -4.9 7.5 -.6z"/><path d="M62 40 l3 7 7.5 .6 -5.7 4.9 1.8 7.3 -6.6 -4 -6.6 4 1.8 -7.3 -5.7 -4.9 7.5 -.6z"/></g><path d="M47 49 h6" stroke="#b8902f" stroke-width="2"/>';
   }
-  return "";
+  return (id && window.BATTLE) ? BATTLE.itemArt(id) : "";
 }
 function neck(id){
   switch(id){
@@ -78,7 +78,7 @@ function neck(id){
     case "pearls": return '<g fill="#fffaf0" stroke="#d8cfc0" stroke-width=".8">'+[0,1,2,3,4,5,6,7,8].map(i=>{const a=Math.PI*(0.15+0.7*i/8);return `<circle cx="${(50-21*Math.cos(a)).toFixed(1)}" cy="${(74+11*Math.sin(a)).toFixed(1)}" r="3.2"/>`;}).join("")+'</g>';
     case "medal": return '<path d="M42 72 L50 90 L58 72" stroke="#2f6fed" stroke-width="6" fill="none"/><circle cx="50" cy="93" r="8" fill="#f2c94c" stroke="#b8902f" stroke-width="1.5"/><path d="M50 88 l1.5 3 3.3 .5 -2.4 2.3 .6 3.3 -3 -1.6 -3 1.6 .6 -3.3 -2.4 -2.3 3.3 -.5z" fill="#fff6c8"/>';
   }
-  return "";
+  return (id && window.BATTLE) ? BATTLE.itemArt(id) : "";
 }
 function svg(breed, eq, mood){
   const b = BREEDS[breed] || BREEDS.marmalade; eq = eq || {};
@@ -218,6 +218,8 @@ const ACH = {
   boss_spelling1: ["Top Dog: Spelling", "Spelling Boss defeated. Bossy R, tricky words, the whole gang. The dictionary is nervous.", "The right to correct your grocery list."],
   champ: ["Bearcat Champion", "EVERY BOSS LEVEL DEFEATED. This has never been done before. By her. Today.", "Ice cream. This one is actually on you, Dad."],
   adopt: ["Cat Parent", "Your daughter has adopted a sidekick kitten. The kitten has already demanded a crown.", "Responsibility. Litter box not included (it's digital)."],
+  vanquish: ["Villain Vanquisher", "Your daughter defeated her first boss villain using a magic kitten and her brain. This is a normal sentence now.", "Glory. And a treasure chest."],
+  legend: ["Legendary!", "She claimed her first piece of Legendary Loot. The kitten has not stopped talking about it.", "The loot itself. Obviously."],
   fashion: ["Fashionista", "She has made her first purchase in the cat boutique. Retail therapy has been unlocked.", "Your real credit card is safe. For now."]
 };
 const PERFECT = {

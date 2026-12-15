@@ -2,7 +2,7 @@
 (function(){
 "use strict";
 
-const VERSION = "3.0.0";
+const VERSION = "4.0.0";
 let NAME = "Aubrey", GRADE = 6;
 const PIN = "8008";
 const PASS = 90;              // % needed to unlock the next level
@@ -22,7 +22,7 @@ const KEY = "aubreyStudyBuddy_v1";      // v1/v2 single-player save (migrated)
 const KEY3 = "studyBuddy_v3";
 
 /* ---------- storage ---------- */
-function blank(){ return {points:0, wallet:0, history:[], best:{}, badges:{}, bestStreak:0, days:[], cat:null, purchases:[]}; }
+function blank(){ return {points:0, wallet:0, history:[], best:{}, badges:{}, bestStreak:0, days:[], cat:null, purchases:[], spells:[], loot:{}, lootLog:[]}; }
 let S, STORE;
 function fixUp(p){ p = Object.assign(blank(), p||{}); if (p.wallet == null || (p.wallet === 0 && p.points > 0 && !(p.purchases||[]).length)) p.wallet = p.points; return p; }
 try { STORE = JSON.parse(localStorage.getItem(KEY3) || "null"); } catch(e){ STORE = null; }
@@ -122,7 +122,9 @@ const BASE_BADGES = [
   {id:"pts1000", e:"💰", n:"1,000 Club", d:"Earn 1,000 points"},
   {id:"champ", e:"🏆", n:"Bearcat Champion", d:"Beat every boss level"},
   {id:"adopt", e:"🐱", n:"Cat Parent", d:"Adopt your sidekick kitten"},
-  {id:"fashion", e:"👒", n:"Fashionista", d:"Buy your cat something fancy"}
+  {id:"fashion", e:"👒", n:"Fashionista", d:"Buy your cat something fancy"},
+  {id:"vanquish", e:"⚔️", n:"Villain Vanquisher", d:"Defeat your first boss villain"},
+  {id:"legend", e:"🎁", n:"Legendary!", d:"Claim your first Legendary Loot"}
 ];
 function badgesList(){ return BASE_BADGES.slice(0,8).concat(SUBJECTS.map(s=>({id:"boss_"+s, e:BANK[s].icon, n:"Top Dog: "+BANK[s].name, d:"Beat the "+BANK[s].name+" boss"})), BASE_BADGES.slice(8)); }
 function award(id, list){ if(!S.badges[id]){ S.badges[id]=new Date().toISOString(); list.push(id); } }
@@ -156,10 +158,10 @@ function back(){
 window.addEventListener("hashchange", route);
 function route(){
   const parts = (location.hash || "#/").slice(2).split("/");
-  if (!STORE.current || parts[0]==="login"){ document.querySelectorAll('.confetti,.modal,.plus,.catpop').forEach(e=>e.remove()); return loginScreen(); }
+  if (!STORE.current || parts[0]==="login"){ document.querySelectorAll('.confetti,.modal,.plus,.catpop,.vilpop,.proj,.dmg').forEach(e=>e.remove()); return loginScreen(); }
   if (quiz && quiz.active && !quiz.done && parts[0] !== "quiz"){ quiz.active=false; }
   window.scrollTo(0,0);
-  document.querySelectorAll('.confetti,.modal,.plus,.catpop').forEach(e=>e.remove());
+  document.querySelectorAll('.confetti,.modal,.plus,.catpop,.vilpop,.proj,.dmg').forEach(e=>e.remove());
   switch(parts[0]){
     case "subject": return subjectScreen(parts[1]);
     case "quiz":    return quizScreen(parts[1], +parts[2], parts[3]==="retry");
@@ -223,8 +225,8 @@ function subjectScreen(s){
     <p style="font-weight:800;color:var(--muted);margin:4px 4px 0">${esc(b.title)}</p>
     ${LEVELS.map((L,l)=>{ const u=unlocked(s,l), bs=best(s,l), passed=(bs||0)>=PASS;
       return `<button class="level ${u?'':'locked'} ${passed?'passed':''}" data-l="${l}" ${u?'':'aria-disabled="true"'}>
-        <span class="badge">${u?L.icon:'🔒'}</span>
-        <span class="info"><b>Test ${l+1}: ${L.name}</b><small>${u?L.desc+" · "+PER_TEST+" questions":"Pass Test "+l+" with "+PASS+"% to unlock"}</small></span>
+        <span class="badge">${l===3&&BATTLE.VILLAINS[s]?BATTLE.villainSVG(BATTLE.VILLAINS[s].art,"tile-vil"+(u?"":" gray")):u?L.icon:'🔒'}</span>
+        <span class="info"><b>Test ${l+1}: ${L.name}</b><small>${l===3&&BATTLE.VILLAINS[s]?`⚔️ vs ${esc(BATTLE.VILLAINS[s].name)}`+(u?` · 🎁 ${(S.loot[s]||[]).length}/3 loot`:` · pass Test 3 to unlock`):u?L.desc+" · "+PER_TEST+" questions":"Pass Test "+l+" with "+PASS+"% to unlock"}</small></span>
         <span class="best">${bs==null?(u?'New!':''):(passed?'🏆 ':'')+bs+'%'}</span></button>`; }).join("")}
     <div class="tip">💡 Missed a question? The right answer and a fun fact pop up right away. At the end you get a retry round!</div>`;
   wireBack();
@@ -240,7 +242,8 @@ function startQuiz(s,l){
   const lv = BANK[s].levels[l];
   const pool = typeof lv === "function" ? lv() : lv;
   const qs = shuffle(pool).slice(0, Math.min(PER_TEST, pool.length)).map(q=>prep(q));
-  return {s, l, qs, i:0, score:0, streak:0, maxStreak:0, pts:0, missed:[], start:Date.now(), active:true, done:false, retry:false};
+  const battle = (l===3 && BATTLE.VILLAINS[s]) ? {boss:s, hp:BATTLE.HP, hearts:BATTLE.HEARTS, shield:false, charge:0, ready:false, state:"fight"} : null;
+  return {s, l, qs, i:0, score:0, streak:0, maxStreak:0, pts:0, missed:[], start:Date.now(), active:true, done:false, retry:false, battle};
 }
 function prep(q){
   const src = q._src || q;
@@ -262,7 +265,8 @@ function quizScreen(s,l,isRetry){
     quiz = startQuiz(s,l);
   }
   renderQ();
-  if (S.cat && quiz.i===0 && !quiz.greeted){ quiz.greeted=true; setTimeout(()=>catSays(CAT.line(quiz.retry?"retry":"start",{a:NAME,c:S.cat.name}),"sassy"),300); }
+  if (quiz.battle && !quiz.retry && quiz.i===0 && !quiz.greeted){ quiz.greeted=true; setTimeout(()=>villainSays(BATTLE.VILLAINS[quiz.s].intro), 300); }
+  else if (S.cat && quiz.i===0 && !quiz.greeted){ quiz.greeted=true; setTimeout(()=>catSays(CAT.line(quiz.retry?"retry":"start",{a:NAME,c:S.cat.name}),"sassy"),300); }
 }
 function renderQ(){
   const Q=quiz, q=Q.qs[Q.i], n=Q.qs.length;
@@ -275,6 +279,7 @@ function renderQ(){
   if(q.t==="fill") body = (q.spell?`<button class="btn gold block hear" id="hear">🔊 Hear the word</button>`:"") + `<input class="fill" id="fillIn" ${q.exact&&/^\d+$/.test(q.a[0])?'inputmode="numeric" pattern="[0-9]*"':''} autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Type your answer…" enterkeyhint="done"><button class="btn primary block" id="submit">Check answer</button>`;
   if(q.t==="match") body = q.p.map((p,k)=>`<div class="mrow" data-k="${k}"><b>${esc(p[0])}</b><select data-k="${k}"><option value="">Choose…</option>${q.defs.map(d=>`<option>${esc(d)}</option>`).join("")}</select></div>`).join("") + `<button class="btn primary block" id="submit" disabled>Check answers</button>`;
   $app.innerHTML = bar(title, true) + `
+    ${Q.battle && !Q.retry ? arenaHTML() : ""}
     <div class="qmeta"><span>Question ${Q.i+1} of ${n}</span><span class="streak">${Q.streak>=2?"🔥 "+Q.streak+" in a row":""}</span></div>
     <div class="progress"><div style="width:${(Q.i/n)*100}%"></div></div>
     <div class="qcard"><span class="qtype">${label}</span>${canSpeak&&!q.spell?'<button class="speak" id="speak" aria-label="Read out loud">🔊</button>':''}<div class="qtext">${esc(q.q)}</div><div id="ans">${body}</div><div id="fb"></div></div>`;
@@ -329,7 +334,16 @@ function answer(ok, correctText, note){
   const pet = S.cat ? CAT.svg(S.cat.breed, S.cat.eq, ok?"happy":"sad") : (Q.i%2 ? kitten : puppy)(ok?"happy":"sad");
   // sidekick pops up every 3-4 questions, and on streak milestones
   Q.sinceCat = (Q.sinceCat||0) + 1;
-  if (S.cat){
+  let battleNote = "";
+  if (Q.battle && !Q.retry && Q.battle.state==="fight"){
+    const B=Q.battle, V=BATTLE.VILLAINS[Q.s];
+    if(ok){ B.charge++; if(B.charge>=BATTLE.CHARGE){ B.charge=0; B.ready=true; } }
+    else if(B.shield){ B.shield=false; battleNote="❄️ The villain is frozen! Its attack missed!"; villainSays("Brrr! I c-c-can't move!"); }
+    else { B.hearts--; setTimeout(()=>villainAttack(),250);
+      if(B.hearts<=0){ B.state="escaped"; battleNote="💨 "+V.name+" escaped! Keep going — your test still counts."; setTimeout(()=>villainSays(V.escape),900); }
+      else { battleNote="💥 "+V.name+" attacks! Your kitten lost a heart."; setTimeout(()=>villainSays(V.taunt[Math.floor(Math.random()*V.taunt.length)]),900); } }
+    updateArena();
+  } else if (S.cat){
     if (ok && [3,5,10,15].includes(Q.streak)) { catSays(CAT.line("streak",{n:Q.streak,a:NAME,c:S.cat.name}), "happy"); Q.sinceCat=0; }
     else if (Q.sinceCat >= (Q.catEvery||3)) { catSays(CAT.line(ok?"right":"wrong",{a:NAME,c:S.cat.name}), ok?"happy":"sassy"); Q.sinceCat=0; Q.catEvery = 3 + Math.floor(Math.random()*2); }
   }
@@ -338,13 +352,16 @@ function answer(ok, correctText, note){
     <div class="fb ${ok?'good':'bad'}">
       <div class="head">${pet}<span>${esc(head)}${ok&&Q.streak>=3&&!Q.retry?'<br><small style="font-size:14px;color:#e2671b">🔥 Streak bonus +5!</small>':''}</span></div>
       ${note?`<div class="ans">${esc(note)}</div>`:""}
+      ${battleNote?`<div class="ans battle-note">${esc(battleNote)}</div>`:""}
       ${!ok && correctText ? `<div class="ans">Correct answer:<br><span>✓ ${esc(correctText)}</span></div>`:""}
       <div class="dyk"><b>${ok?"⭐ Fun fact:":"💡 Did you know?"}</b> ${esc(q.i)}</div>
-      <button class="btn primary block" id="next">${last?"See my results 🎉":"Next question ›"}</button>
+      ${Q.battle&&Q.battle.ready?`<button class="btn gold block cast" id="cast">✨ Spell charged! Cast a spell!</button>`:""}
+      <button class="btn primary block" id="next" ${Q.battle&&Q.battle.ready?'style="display:none"':''}>${last?"See my results 🎉":"Next question ›"}</button>
     </div>`;
   const nx=document.getElementById("next"); nx.focus({preventScroll:true});
   document.getElementById("fb").scrollIntoView({behavior:"smooth",block:"nearest"});
   nx.onclick=()=>{ if(last) finish(); else { Q.i++; renderQ(); window.scrollTo(0,0); } };
+  const cb=document.getElementById("cast"); if(cb) cb.onclick=()=>{ cb.disabled=true; cb.textContent="✨ Casting…"; openSpellbook(()=>{ cb.remove(); nx.style.display=""; nx.focus({preventScroll:true}); }); };
 }
 function finish(){
   const Q=quiz; Q.done=true; Q.active=false;
@@ -362,7 +379,8 @@ function finish(){
     S.best[Q.s]=S.best[Q.s]||{};
     const prev=S.best[Q.s][Q.l];
     if(prev==null || pct>prev) S.best[Q.s][Q.l]=pct;
-    S.history.push({s:Q.s,l:Q.l,score:Q.score,total:n,pct,date:new Date().toISOString(),secs,pts:Q.pts,
+    if(Q.battle){ if(Q.battle.state==="won") award("vanquish",newB); }
+    S.history.push({s:Q.s,l:Q.l,score:Q.score,total:n,pct,date:new Date().toISOString(),secs,pts:Q.pts, battle:Q.battle?Q.battle.state:undefined,
       missed:Q.missed.map(m=>({q:m.q.t==="spell"?"Spell: "+m.q.w:m.q.q,k:m.q.k}))});
     award("first",newB);
     if(pct===100) award("perfect",newB);
@@ -381,7 +399,7 @@ function resultsScreen(secs,pct,newB){
   let title, msg;
   if(Q.retry){ title = Q.score===n ? "You fixed them all! 💪" : "Nice practice!"; msg = `You got ${Q.score} of ${n} missed questions right this time.`; }
   else if(pct===100){ title="PURR-FECT SCORE! 😻"; msg="Every single one right. Amazing!"; }
-  else if(pass){ title = Q.l===3 ? "BOSS DEFEATED! 👑" : "You passed! 🎉"; msg = unlockedNext ? `Test ${Q.l+2}: ${LEVELS[Q.l+1].name} is unlocked!` : "You beat every level in this subject!"; }
+  else if(pass){ title = Q.l===3 && (!Q.battle || Q.battle.state==="won") ? "BOSS DEFEATED! 👑" : "You passed! 🎉"; msg = unlockedNext ? `Test ${Q.l+2}: ${LEVELS[Q.l+1].name} is unlocked!` : "You beat every level in this subject!"; }
   else if(pct>=70){ title="So close! 🐾"; msg=`You need ${PASS}% to unlock the next level. You've got this!`; }
   else { title="Keep practicing! 💙"; msg="Every try makes your brain stronger. Review the misses and go again!"; }
   const missedList = Q.missed.length ? `<div class="missed"><b>📝 Questions to review (${Q.missed.length})</b><ul>${Q.missed.map(m=>{ const q=m.q;
@@ -397,6 +415,7 @@ function resultsScreen(secs,pct,newB){
       <p>${Q.retry?"":`${Q.score} of ${n} correct · `}⏱ ${fmtDur(secs)} · ⭐ +${Q.pts} points</p>
       ${newB.length?`<div class="newbadges">${newB.map(id=>{const b=badgesList().find(x=>x.id===id);return `<span class="chip">${b.e} ${esc(b.n)}</span>`;}).join("")}</div><p style="margin-top:8px">New badge${newB.length>1?"s":""} earned!</p>`:""}
     </div>
+    ${battleBox(pct)}
     ${Q.missed.length && !Q.retry ? `<button class="btn gold block" id="bRetry">🔁 Retry the ${Q.missed.length} I missed</button>`:""}
     ${unlockedNext?`<button class="btn primary block" id="bNext">Start Test ${Q.l+2}: ${LEVELS[Q.l+1].name} ›</button>`:""}
     ${!pass && !Q.retry?`<button class="btn primary block" id="bAgain">Try Test ${Q.l+1} again</button>`:""}
@@ -408,6 +427,8 @@ function resultsScreen(secs,pct,newB){
   const nx=document.getElementById("bNext"); if(nx) nx.onclick=()=>{ quiz=null; go("#/quiz/"+Q.s+"/"+(Q.l+1)); };
   const ag=document.getElementById("bAgain"); if(ag) ag.onclick=()=>{ quiz=null; if(location.hash==="#/quiz/"+Q.s+"/"+Q.l) route(); else go("#/quiz/"+Q.s+"/"+Q.l); };
   document.getElementById("bDone").onclick=()=>{ quiz=null; go("#/subject/"+Q.s); };
+  const lt=document.getElementById("bLoot"); if(lt) lt.onclick=()=>lootScreen(secs,pct,newB);
+  const fg=document.getElementById("bFight"); if(fg) fg.onclick=()=>{ quiz=null; if(location.hash==="#/quiz/"+Q.s+"/"+Q.l) route(); else go("#/quiz/"+Q.s+"/"+Q.l); };
 }
 
 /* ---------- BADGES ---------- */
@@ -566,6 +587,122 @@ function loginScreen(){
   });
 }
 
+/* ---------- BOSS BATTLES ---------- */
+function ownedSpells(){
+  const leg = Object.entries(S.loot||{}).filter(([b,k])=>k.includes("spell")).map(([b])=>BATTLE.LOOT[b].spell.id);
+  return ["missile"].concat(S.spells||[], leg).map(id=>BATTLE.spell(id)).filter(Boolean);
+}
+function kitArt(mood){ return S.cat ? CAT.svg(S.cat.breed,S.cat.eq,mood||"sassy") : kitten(mood); }
+function arenaHTML(){
+  const B=quiz.battle, V=BATTLE.VILLAINS[quiz.s];
+  const hearts=[...Array(BATTLE.HEARTS)].map((_,i)=>i<B.hearts?"❤️":"🖤").join("");
+  const pips=[...Array(BATTLE.CHARGE)].map((_,i)=>`<i class="${B.ready||i<B.charge?'on':''}"></i>`).join("");
+  return `<div class="arena ${B.state}" id="arena">
+    <div class="ar-kit"><div class="ar-art" id="arKit">${kitArt(B.state==="won"?"happy":"sassy")}</div><div class="hearts">${hearts}${B.shield?" ❄️":""}</div></div>
+    <div class="ar-mid"><b>VS</b><div class="pips" title="Spell charge">${pips}</div><small>${B.ready?"✨ READY!":"spell charge"}</small></div>
+    <div class="ar-vil"><div class="ar-art" id="arVil">${BATTLE.villainSVG(V.art)}${B.state==="won"?'<span class="stamp">DEFEATED</span>':B.state==="escaped"?'<span class="stamp esc">ESCAPED</span>':""}</div>
+      <div class="vname">${esc(V.name)}</div><div class="hp"><div style="width:${Math.max(0,B.hp)/BATTLE.HP*100}%"></div></div></div>
+  </div>`;
+}
+function updateArena(){ const a=document.getElementById("arena"); if(a) a.outerHTML=arenaHTML(); }
+function villainSays(text){
+  if(!quiz || !quiz.battle) return;
+  document.querySelectorAll(".vilpop").forEach(e=>e.remove());
+  const el=document.createElement("div"); el.className="vilpop";
+  el.innerHTML=`<div class="vp-art">${BATTLE.villainSVG(BATTLE.VILLAINS[quiz.s].art)}</div><div class="speech vspeech">${esc(text)}</div>`;
+  el.onclick=()=>el.remove(); document.body.appendChild(el);
+  setTimeout(()=>{ el.classList.add("out"); setTimeout(()=>el.remove(),400); }, 4000);
+}
+function fly(fromEl, toEl, emoji, count, color, done){
+  const a=fromEl.getBoundingClientRect(), b=toEl.getBoundingClientRect();
+  const x0=a.left+a.width/2, y0=a.top+a.height/2, x1=b.left+b.width/2, y1=b.top+b.height/2;
+  let left=count;
+  for(let i=0;i<count;i++){
+    const e=document.createElement("div"); e.className="proj"; e.textContent=emoji;
+    e.style.left=x0+"px"; e.style.top=y0+"px"; e.style.textShadow=`0 0 12px ${color}`;
+    document.body.appendChild(e);
+    const wob=(Math.random()-.5)*80;
+    const an=e.animate([{transform:"translate(-50%,-50%) scale(.5)",opacity:0},{transform:`translate(calc(-50% + ${(x1-x0)/2}px), calc(-50% + ${(y1-y0)/2+wob}px)) scale(1.2)`,opacity:1,offset:.5},{transform:`translate(calc(-50% + ${x1-x0}px), calc(-50% + ${y1-y0}px)) scale(1.5)`,opacity:.9}],{duration:650,delay:i*110,easing:"ease-in",fill:"forwards"});
+    an.onfinish=()=>{ e.remove(); if(--left===0 && done) done(); };
+  }
+}
+function hitFx(el, text, cls){
+  el.classList.remove("hit"); void el.offsetWidth; el.classList.add("hit");
+  const r=el.getBoundingClientRect(), f=document.createElement("div"); f.className="dmg "+(cls||""); f.textContent=text;
+  f.style.left=(r.left+r.width/2)+"px"; f.style.top=(r.top+10)+"px"; document.body.appendChild(f); setTimeout(()=>f.remove(),1100);
+}
+function villainAttack(){
+  const v=document.getElementById("arVil"), k=document.getElementById("arKit"); if(!v||!k) return;
+  window.scrollTo({top:0,behavior:"smooth"});
+  setTimeout(()=>fly(v,k,"💢",2,"#e0475b",()=>{ const kk=document.getElementById("arKit"); if(kk) hitFx(kk,"-1 ❤️","bad"); }),250);
+}
+function openSpellbook(after){
+  const m=document.createElement("div"); m.className="modal";
+  m.innerHTML=`<div class="box spellbook"><h3>📖 ${S.cat?esc(S.cat.name)+"'s":"Your"} Spellbook</h3><p>Pick a spell to cast!</p>
+    <div class="spells">${ownedSpells().map(sp=>`<button class="spellbtn ${sp.legendary?'leg':''}" data-sp="${sp.id}" style="--c:${sp.color}"><span class="se">${sp.emoji}</span><b>${esc(sp.name)}</b><small>${esc(sp.desc)}</small></button>`).join("")}</div></div>`;
+  document.body.appendChild(m);
+  m.querySelectorAll(".spellbtn").forEach(b=>b.onclick=()=>{ m.remove(); castSpell(BATTLE.spell(b.dataset.sp), after); });
+}
+function castSpell(sp, after){
+  const B=quiz.battle, V=BATTLE.VILLAINS[quiz.s];
+  B.ready=false;
+  window.scrollTo({top:0,behavior:"smooth"});
+  if(S.cat) catSays(sp.name.toUpperCase()+"! Take THAT!","sassy");
+  setTimeout(()=>{
+    const k=document.getElementById("arKit"), v=document.getElementById("arVil");
+    fly(k, v, sp.emoji, 3+sp.dmg, sp.color, ()=>{
+      B.hp-=sp.dmg; if(sp.heal) B.hearts=Math.min(BATTLE.HEARTS,B.hearts+sp.heal); if(sp.shield) B.shield=true;
+      const vv=document.getElementById("arVil"); if(vv) hitFx(vv,"-"+sp.dmg);
+      setTimeout(()=>{
+        if(B.hp<=0){ B.hp=0; B.state="won"; updateArena(); confetti(30); villainSays(V.defeat);
+          setTimeout(()=>{ if(S.cat) catSays(CAT.line("boss",{a:NAME,c:S.cat.name}),"happy"); }, 2200); }
+        else { updateArena(); villainSays(V.hurt[Math.floor(Math.random()*V.hurt.length)]); }
+        if(after) after();
+      }, 350);
+    });
+  }, 350);
+}
+function battleBox(pct){
+  const Q=quiz, B=Q.battle; if(!B || Q.retry) return "";
+  const V=BATTLE.VILLAINS[Q.s], got=(S.loot[Q.s]||[]).length;
+  let html=`<div class="battlebox ${B.state}"><div class="bb-art">${BATTLE.villainSVG(V.art)}</div><div>`;
+  if(B.state==="won" && pct>=PASS){
+    html+= `<b>⚔️ You defeated ${esc(V.name)}!</b><small>Legendary Loot collected: ${got}/3</small>`;
+    html+= `</div></div>` + (Q.lootClaimed ? "" : `<button class="btn gold block cast" id="bLoot">🎁 Claim your Legendary Loot!</button>`) + `<button class="btn block" id="bFight">⚔️ Battle ${esc(V.name)} again</button>`;
+  } else if(B.state==="won"){
+    html+= `<b>⚔️ You defeated ${esc(V.name)}!</b><small>But you need ${PASS}% on the test to win Legendary Loot. So close!</small></div></div>`;
+  } else {
+    html+= `<b>💨 ${esc(V.name)} ${B.state==="escaped"?"escaped":"survived"}!</b><small>Defeat the villain AND score ${PASS}% to win Legendary Loot.</small></div></div>`;
+    if(pct>=PASS) html+=`<button class="btn block" id="bFight">⚔️ Battle ${esc(V.name)} again</button>`;
+  }
+  return html;
+}
+function lootScreen(secs,pct,newB){
+  const Q=quiz, boss=Q.s, L=BATTLE.LOOT[boss], have=S.loot[boss]||[];
+  const kinds=[["outfit","👑","Outfit",L.outfit.name,"A legendary piece for "+(S.cat?S.cat.name:"your kitten")+" to wear"],
+               ["trophy",L.trophy.emoji,"Trophy",L.trophy.name,"Shows off in "+(S.cat?S.cat.name+"'s":"your kitten's")+" room"],
+               ["spell",L.spell.emoji,"Legendary Spell",L.spell.name,L.spell.desc.replace("Legendary! ","")]];
+  const left=kinds.filter(k=>!have.includes(k[0]));
+  document.querySelectorAll(".confetti,.toast").forEach(e=>e.remove()); window.scrollTo(0,0);
+  const done=(msg)=>{ Q.lootClaimed=true; save(); confetti(40); toast(msg); resultsScreen(secs,pct,newB); };
+  if(!left.length){ S.wallet+=200; S.points+=200; return done("🎁 You already own all 3! Bonus treasure: +200 stars!"); }
+  $app.innerHTML = bar("🎁 Legendary Loot", false) + `
+    <div class="loot-head">${BATTLE.villainSVG(BATTLE.VILLAINS[boss].art)}<p><b>${esc(BATTLE.VILLAINS[boss].name)}</b> dropped a treasure chest! Pick <b>one</b>. Beat the boss again to win the others!</p></div>
+    <div class="loot">${kinds.map(k=>{ const own=have.includes(k[0]);
+      return `<button class="lootcard ${own?'own':''}" data-k="${k[0]}" ${own?'disabled':''}><span class="le">${k[0]==="outfit"?'<svg viewBox="'+(L.outfit.slot==="hat"?"10 -8 80 50":L.outfit.slot==="eyes"?"18 34 64 34":"22 66 56 40")+'" class="itemsvg">'+BATTLE.itemArt(L.outfit.id)+'</svg>':k[1]}</span><small class="lk">${k[2]}</small><b>${esc(k[3])}</b><small>${own?"✓ Already yours":esc(k[4])}</small></button>`; }).join("")}</div>`;
+  $app.querySelectorAll(".lootcard:not(.own)").forEach(b=>b.onclick=()=>{
+    const kind=b.dataset.k; S.loot[boss]=(S.loot[boss]||[]).concat(kind);
+    let name;
+    if(kind==="outfit"){ name=L.outfit.name; S.purchases=(S.purchases||[]).concat(L.outfit.id); if(S.cat) S.cat.eq[L.outfit.slot]=L.outfit.id; }
+    if(kind==="trophy") name=L.trophy.name;
+    if(kind==="spell") name=L.spell.name;
+    S.lootLog=(S.lootLog||[]).concat({date:new Date().toISOString(), boss, kind, name});
+    const nb=[]; award("legend",nb); newB.push(...nb);
+    if(S.cat) setTimeout(()=>catSays(kind==="outfit"?"LEGENDARY fashion! I'm wearing it right now. Forever.":kind==="trophy"?"Put it on the shelf! No, higher! Where everyone can see!":"A legendary spell?! The villains should be VERY scared.","happy"),500);
+    done("✨ You got: "+name+"!");
+  });
+}
+
 /* ---------- SIDEKICK: speech bubble ---------- */
 function catSays(text, mood){
   if(!S.cat) return;
@@ -613,25 +750,37 @@ function adoptScreen(){
 let shopTab="hat";
 function catScreen(){
   const c=S.cat, owned=new Set(S.purchases||[]), bg=CAT.BG[c.eq.bg||"none"];
-  const items=CAT.ITEMS.filter(i=>i.slot===shopTab);
+  const items=CAT.ITEMS.filter(i=>i.slot===shopTab).concat(BATTLE.LEG_OUTFITS.filter(i=>i.slot===shopTab && owned.has(i.id)));
+  const tabs=CAT.SLOTS.concat([{id:"spells",label:"Spells",icon:"🪄"}]);
+  const trophies=BATTLE.TROPHIES.filter(t=>(S.loot[t.boss]||[]).includes("trophy"));
   $app.innerHTML = bar("🐱 "+c.name+"'s Room", true) + `
     <div class="room" style="background:${bg.css}">
       <div class="deco">${bg.deco}</div>
       <div class="room-cat" id="roomCat">${CAT.svg(c.breed,c.eq,"happy")}</div>
       <div class="room-name">${esc(c.name)} <small>the ${CAT.BREEDS[c.breed].label}</small></div>
+      <div class="shelf">${trophies.length?trophies.map(t=>`<span title="${esc(t.name)}"><i>${t.emoji}</i><small>${esc(t.name)}</small></span>`).join(""):'<em>🏆 Beat a Boss Level to win trophies for this shelf!</em>'}</div>
     </div>
     <div class="wallet">⭐ ${S.wallet} stars to spend <small>· ${S.points} earned all-time</small></div>
-    <div class="tabs">${CAT.SLOTS.map(t=>`<button class="tab ${t.id===shopTab?'on':''}" data-t="${t.id}">${t.icon}<br>${t.label}</button>`).join("")}</div>
-    <div class="shop">${items.map(it=>{ const own=owned.has(it.id), on=c.eq[it.slot]===it.id;
-      return `<button class="item ${own?'own':''} ${on?'on':''}" data-i="${it.id}">${CAT.itemPreview(it)}<b>${esc(it.name)}</b><small>${on?'✓ Wearing':own?'Tap to wear':'⭐ '+it.price}</small></button>`; }).join("")}
+    <div class="tabs five">${tabs.map(t=>`<button class="tab ${t.id===shopTab?'on':''}" data-t="${t.id}">${t.icon}<br>${t.label}</button>`).join("")}</div>
+    ${shopTab==="spells" ? `<p class="note" style="text-align:center;margin:4px 0 8px">Spells are cast during Boss Level battles. Every 3 right answers charges one!</p><div class="shop spellshop">${BATTLE.SPELLS.concat(BATTLE.LEG_SPELLS.filter(x=>ownedSpells().some(o=>o.id===x.id))).map(sp=>{ const own=ownedSpells().some(o=>o.id===sp.id);
+        return `<button class="item spellitem ${own?'own on':''} ${sp.legendary?'leg':''}" data-sp="${sp.id}"><span class="se" style="--c:${sp.color}">${sp.emoji}</span><b>${esc(sp.name)}</b><small>${own?(sp.legendary?'⭐ Legendary':'✓ In spellbook'):'⭐ '+sp.price}</small><small class="sd">${esc(sp.desc.replace("Legendary! ",""))}</small></button>`; }).join("")}</div>` :
+    `<div class="shop">${items.map(it=>{ const own=owned.has(it.id), on=c.eq[it.slot]===it.id;
+      return `<button class="item ${own?'own':''} ${on?'on':''} ${it.legendary?'leg':''}" data-i="${it.id}">${it.legendary?`<svg viewBox="${it.slot==="hat"?"10 -8 80 50":it.slot==="eyes"?"18 34 64 34":"22 66 56 40"}" class="itemsvg">${BATTLE.itemArt(it.id)}</svg>`:CAT.itemPreview(it)}<b>${esc(it.name)}</b><small>${on?'✓ Wearing':own?(it.legendary?'⭐ Legendary · tap':'Tap to wear'):'⭐ '+it.price}</small></button>`; }).join("")}
       ${c.eq[shopTab]?`<button class="item off" data-off="1"><div class="noneprev">🚫</div><b>Take off</b><small>Remove</small></button>`:""}
-    </div>`;
+    </div>`}`;
   wireBack();
   document.getElementById("roomCat").onclick=()=>catSays(CAT.line("home",{a:NAME,c:c.name}),"sassy");
   $app.querySelectorAll(".tab").forEach(t=>t.onclick=()=>{ shopTab=t.dataset.t; catScreen(); });
-  $app.querySelectorAll(".item").forEach(b=>b.onclick=()=>{
+  $app.querySelectorAll(".spellitem").forEach(b=>b.onclick=()=>{
+    const sp=BATTLE.spell(b.dataset.sp); if(ownedSpells().some(o=>o.id===sp.id)) return catSays(sp.name+"? I already know that one. Obviously.","sassy");
+    if(S.wallet<sp.price){ catSays(CAT.line("broke",{a:NAME,c:c.name}),"sassy"); b.classList.add("shake"); setTimeout(()=>b.classList.remove("shake"),300); return; }
+    modal("Learn "+sp.name+"?", sp.desc+" Costs ⭐ "+sp.price+". You'll have ⭐ "+(S.wallet-sp.price)+" left.", [{label:"Not yet"},{label:"Learn it!",cls:"primary",fn:()=>{
+      S.wallet-=sp.price; S.spells=(S.spells||[]).concat(sp.id); save(); catScreen(); confetti(18);
+      setTimeout(()=>catSays("I learned "+sp.name+"! Villains, beware. Also, I look amazing doing it.","happy"),300); }}]);
+  });
+  $app.querySelectorAll(".item:not(.spellitem)").forEach(b=>b.onclick=()=>{
     if(b.dataset.off){ delete c.eq[shopTab]; save(); return catScreen(); }
-    const it=CAT.ITEMS.find(x=>x.id===b.dataset.i);
+    const it=CAT.ITEMS.find(x=>x.id===b.dataset.i) || BATTLE.LEG_OUTFITS.find(x=>x.id===b.dataset.i);
     if(owned.has(it.id)){ c.eq[it.slot] = c.eq[it.slot]===it.id ? undefined : it.id; if(!c.eq[it.slot]) delete c.eq[it.slot]; save(); return catScreen(); }
     if(S.wallet < it.price){ catSays(CAT.line("broke",{a:NAME,c:c.name}),"sassy"); b.classList.add("shake"); setTimeout(()=>b.classList.remove("shake"),300); return; }
     modal("Buy "+it.name+"?", "This costs ⭐ "+it.price+". You'll have ⭐ "+(S.wallet-it.price)+" left.", [
@@ -663,7 +812,7 @@ function dailyText(){
     L.push("• Stars earned: ⭐ "+stars+" (lifetime: "+S.points+")");
     L.push("");
     L.push("📝 TEST LOG");
-    tests.forEach(h=>L.push("• "+BANK[h.s].name+", Test "+(h.l+1)+" ("+LEVELS[h.l].name+"): "+h.pct+"% ("+h.score+"/"+h.total+"). "+CAT.tierLine(h.pct)));
+    tests.forEach(h=>L.push("• "+BANK[h.s].name+", Test "+(h.l+1)+" ("+LEVELS[h.l].name+"): "+h.pct+"% ("+h.score+"/"+h.total+"). "+CAT.tierLine(h.pct)+(h.battle?(" ⚔️ "+BATTLE.VILLAINS[h.s].name+": "+(h.battle==="won"?"DEFEATED.":h.battle==="escaped"?"escaped. It will be back.":"survived. Barely.")):"")));
   }
   const achToday=Object.entries(S.badges).filter(([id,d])=>dayOf(d)===t).map(([id])=>id);
   const perfSubjects=[...new Set(tests.filter(h=>h.pct===100).map(h=>h.s))];
@@ -675,8 +824,11 @@ function dailyText(){
       L.push(id==="adopt"&&S.cat ? "Your daughter has adopted a sidekick kitten named "+S.cat.name+". "+S.cat.name+" has already demanded a crown." : a[1]);
       L.push("Reward: "+a[2]); L.push(""); });
   }
+  (S.lootLog||[]).filter(x=>dayOf(x.date)===t).forEach(x=>{
+    L.push("🏆 LEGENDARY LOOT DROP! 🏆"); L.push(BATTLE.DAD[x.boss]);
+    L.push("She chose: "+x.name+" ("+(x.kind==="outfit"?"legendary outfit":x.kind==="trophy"?"trophy":"legendary spell")+"). Reward: An actual reward, for once. We're as surprised as you are."); L.push(""); });
   if(S.cat){
-    const worn=Object.entries(S.cat.eq).filter(([k,v])=>v&&k!=="bg").map(([k,v])=>CAT.ITEMS.find(i=>i.id===v).name.toLowerCase());
+    const worn=Object.entries(S.cat.eq).filter(([k,v])=>v&&k!=="bg").map(([k,v])=>(CAT.ITEMS.find(i=>i.id===v)||BATTLE.LEG_OUTFITS.find(i=>i.id===v)||{name:"something fabulous"}).name.toLowerCase());
     L.push("🐱 SIDEKICK STATUS: "+S.cat.name+" is currently wearing "+(worn.length?(worn.length>1?worn.slice(0,-1).join(", ")+" and "+worn[worn.length-1]:worn[0]):"absolutely nothing, which she considers a human rights violation")+". "+S.cat.name+" would like you to know she wants more.");
   }
   L.push("");
